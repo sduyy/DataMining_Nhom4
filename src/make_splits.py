@@ -31,17 +31,13 @@ sp.to_csv(P.PROC_DIR / "splits.csv", index=False)
 df = df.merge(sp, on=P.ID_COL)
 
 for stage in P.STAGES:
-    cols = P.STAGE_FEATURES[stage] + [c for c in P.ENGINEERED_COLS] + [P.ID_COL, P.TARGET_COL, P.TARGET_BIN]
-    cols = list(dict.fromkeys(cols))
-    # Engineered của kỳ chưa xuất hiện ở mốc sớm sẽ bị loại.
-    drop = []
-    if stage == "enroll": drop = P.ENGINEERED_COLS
-    if stage == "sem1": drop = ["approval_rate_2"]
-    cols = [c for c in cols if c not in drop]
+    # Engineered của kỳ chưa xuất hiện ở mốc sớm tự động được loại trong stage_columns().
+    cols = P.stage_columns(stage, strict=False, engineered=True) + [P.ID_COL, P.TARGET_COL, P.TARGET_BIN]
     d = Path(P.PROC_DIR / f"stage_{stage}"); d.mkdir(exist_ok=True)
     for s in ("train", "val", "test"):
         df.loc[df.split == s, cols].to_csv(d / f"{s}.csv", index=False)
-json.dump(P.feature_manifest(), open(P.PROC_DIR / "feature_manifest.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+with open(P.PROC_DIR / "feature_manifest.json", "w", encoding="utf-8") as f:
+    json.dump(P.feature_manifest(), f, indent=2, ensure_ascii=False)
 
 # ---------------------------- KIỂM TRA ----------------------------
 log("=== 1. KÍCH THƯỚC & PHÂN BỐ LỚP THEO TẬP ===")
@@ -98,6 +94,11 @@ for enc in ("onehot", "tree"):
         pre = P.build_preprocessor(stage, enc)
         Xtr, _ = P.load_split(stage, "train"); Xva, _ = P.load_split(stage, "val"); Xte, _ = P.load_split(stage, "test")
         A = pre.fit_transform(Xtr); B = pre.transform(Xva); C = pre.transform(Xte)
-        assert A.shape[1] == B.shape[1] == C.shape[1] and not A.isna().any().any() and not C.isna().any().any()
+        assert (
+            A.shape[1] == B.shape[1] == C.shape[1]
+            and not A.isna().any().any()
+            and not B.isna().any().any()
+            and not C.isna().any().any()
+        )
         log(f"[OK] {enc:6s} | {stage:6s} | {Xtr.shape[1]:2d} cột -> {A.shape[1]:3d} đặc trưng")
-open(P.PROC_DIR / "leakage_report.txt", "w", encoding="utf-8").write("\n".join(out))
+(P.PROC_DIR / "leakage_report.txt").write_text("\n".join(out), encoding="utf-8")

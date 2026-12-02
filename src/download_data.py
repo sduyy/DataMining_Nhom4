@@ -2,8 +2,8 @@
 download_data.py - Tải dữ liệu gốc (UCI Student Dropout & Academic Success, 4424 x 37) về data/raw/data.csv.
 
 Cách chạy:
-  python data/download_data.py            # chỉ tải nếu chưa có file
-  python data/download_data.py --force    # tải lại và ghi đè file cũ
+  python src/download_data.py            # chỉ tải nếu chưa có file
+  python src/download_data.py --force    # tải lại và ghi đè file cũ
 """
 from __future__ import annotations
 
@@ -19,7 +19,8 @@ import pandas as pd
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-DATA_DIR = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
 RAW_PATH = DATA_DIR / "raw" / "data.csv"
 
 UCI_ZIP_URL = "https://archive.ics.uci.edu/static/public/697/predict+students+dropout+and+academic+success.zip"
@@ -54,10 +55,12 @@ def download_data(force: bool = False, path: Path = RAW_PATH, verbose: bool = Tr
 
     def from_zip():
         req = urllib.request.Request(UCI_ZIP_URL, headers={"User-Agent": "Mozilla/5.0"})
-        raw = urllib.request.urlopen(req, timeout=60).read()
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            raw = resp.read()
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             name = next(n for n in z.namelist() if n.lower().endswith(".csv"))
-            return pd.read_csv(z.open(name), sep=None, engine="python", encoding="utf-8-sig")
+            with z.open(name) as f:
+                return pd.read_csv(f, sep=None, engine="python", encoding="utf-8-sig")
 
     def from_ucimlrepo():
         from ucimlrepo import fetch_ucirepo

@@ -9,7 +9,6 @@ Mỗi thành viên CHỈ import từ file này để đảm bảo:
 """
 from __future__ import annotations
 from pathlib import Path
-import json
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -129,11 +128,11 @@ APPLICATION_MODE_LABELS = {
 # 5. ĐỌC & LÀM SẠCH DỮ LIỆU
 # ----------------------------------------------------------------------------
 def load_raw(path: Path = RAW_PATH) -> pd.DataFrame:
-    """Đọc file gốc (tự động nhận dạng dấu ',' hoặc ';', bỏ BOM). Cần chạy data/download_data.py trước."""
+    """Đọc file gốc (tự động nhận dạng dấu ',' hoặc ';', bỏ BOM). Cần chạy src/download_data.py trước."""
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(
-            f"Chưa có dữ liệu gốc tại {path}. Hãy chạy trước: python data/download_data.py"
+            f"Chưa có dữ liệu gốc tại {path}. Hãy chạy trước: python src/download_data.py"
         )
     df = pd.read_csv(path, sep=None, engine="python", encoding="utf-8-sig")
     df.columns = [c.strip() for c in df.columns]
@@ -208,7 +207,12 @@ def load_split(stage: str, split: str, target: str = "binary", strict: bool = Fa
       strict : True => bỏ debtor, tuition_up_to_date (phòng rò rỉ ở mốc nhập học)
     """
     assert stage in STAGES and split in ("train", "val", "test") and target in ("binary", "multi")
-    df = pd.read_csv(PROC_DIR / f"stage_{stage}" / f"{split}.csv")
+    path = PROC_DIR / f"stage_{stage}" / f"{split}.csv"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Chưa có tập đã chia tại {path}. Hãy chạy trước: python src/make_splits.py"
+        )
+    df = pd.read_csv(path)
     cols = stage_columns(stage, strict, engineered)
     X = df[cols].copy()
     y = df[TARGET_BIN] if target == "binary" else df[TARGET_COL].map(CLASS_TO_INT)

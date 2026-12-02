@@ -27,13 +27,16 @@ def log(*a):
     s = " ".join(str(x) for x in a); print(s); lines.append(s)
 
 full = P.load_clean()
-sp = pd.read_csv(P.PROC_DIR / "splits.csv")
+splits_path = P.PROC_DIR / "splits.csv"
+if not splits_path.exists():
+    raise FileNotFoundError(f"Chưa có {splits_path}. Hãy chạy trước: python src/make_splits.py")
+sp = pd.read_csv(splits_path)
 full = full.merge(sp, on=P.ID_COL)
 tr = full[full.split == "train"].copy()
 tr["course_name"] = tr.course.map(P.COURSE_LABELS)
 
 # ======================= A. CHẤT LƯỢNG DỮ LIỆU (toàn bộ) =======================
-log("=" * 70, "\nA. CHẤT LƯỢNG DỮ LIỆU (toàn bộ 4424 SV)\n", "=" * 70)
+log("=" * 70 + "\nA. CHẤT LƯỢNG DỮ LIỆU (toàn bộ 4424 SV)\n" + "=" * 70)
 log(f"Kích thước: {full.shape[0]} dòng; {len(P.NOMINAL_COLS)+len(P.BINARY_COLS)+len(P.ORDINAL_COLS)+len(P.NUMERIC_COLS)} feature gốc + target (37 cột UCI chính thức).")
 log(f"Giá trị thiếu (NaN): {int(full[P.STAGE_FEATURES['sem2']].isna().sum().sum())}")
 log(f"Dòng trùng lặp: {int(full.drop(columns=[P.ID_COL,'split']).duplicated().sum())}")
@@ -50,14 +53,14 @@ hid = pd.DataFrame(hid, columns=["van_de", "so_ca", "ty_le", "ghi_chu"])
 hid.to_csv(TAB / "hidden_missing.csv", index=False, encoding="utf-8-sig")
 log("\nThiếu 'ẩn' (0 thay cho 'không có dữ liệu'):\n" + hid.to_string(index=False))
 log("-> grade=0 là 'không có điểm', KHÔNG phải điểm 0 thật. Không điền trung bình; giữ nguyên + có cột enrolled/approved để mô hình phân biệt.")
-dr0 = full.assign(z1=full.cu1_enrolled == 0, z2=full.cu2_enrolled == 0)
-log("Tỷ lệ Dropout của SV không đăng ký môn:",
-    f"kỳ 1={dr0[dr0.z1][P.TARGET_BIN].mean()*100:.1f}% (n={dr0.z1.sum()}), kỳ 2={dr0[dr0.z2][P.TARGET_BIN].mean()*100:.1f}% (n={dr0.z2.sum()}) | toàn cục={full[P.TARGET_BIN].mean()*100:.1f}%")
+dr0 = tr.assign(z1=tr.cu1_enrolled == 0, z2=tr.cu2_enrolled == 0)
+log("Tỷ lệ Dropout của SV không đăng ký môn (tập train):",
+    f"kỳ 1={dr0[dr0.z1][P.TARGET_BIN].mean()*100:.1f}% (n={dr0.z1.sum()}), kỳ 2={dr0[dr0.z2][P.TARGET_BIN].mean()*100:.1f}% (n={dr0.z2.sum()}) | nền train={tr[P.TARGET_BIN].mean()*100:.1f}%")
 
 # Nhất quán logic.
 inc = []
 for s in (1, 2):
-    a = full[f"cu{s}_approved"]; e = full[f"cu{s}_enrolled"]; ev = full[f"cu{s}_evaluations"]; w = full[f"cu{s}_without_eval"]
+    a = full[f"cu{s}_approved"]; e = full[f"cu{s}_enrolled"]; ev = full[f"cu{s}_evaluations"]
     inc.append((f"kỳ {s}: approved > enrolled", int((a > e).sum())))
     inc.append((f"kỳ {s}: approved > evaluations", int((a > ev).sum())))
     inc.append((f"kỳ {s}: grade ngoài [0, 20]", int(((full[f'cu{s}_grade'] < 0) | (full[f'cu{s}_grade'] > 20)).sum())))
@@ -94,7 +97,7 @@ log("\nCặp biến số tương quan |rho| >= 0.85 (đa cộng tuyến):\n" + p
 log("-> Ảnh hưởng: Logistic/K-Means/Euclid bị tính trùng thông tin; cây/boosting không sao nhưng SHAP/importance bị chia nhỏ cho cặp tương quan -> lưu ý cho Người 5.")
 
 # ======================= B. PHÂN BỐ TARGET & MẤT CÂN BẰNG (train) =======================
-log("\n" + "=" * 70, "\nB. TARGET & MẤT CÂN BẰNG LỚP (tập train)\n", "=" * 70)
+log("\n" + "=" * 70 + "\nB. TARGET & MẤT CÂN BẰNG LỚP (tập train)\n" + "=" * 70)
 vc = tr[P.TARGET_COL].value_counts().reindex(P.CLASS_ORDER)
 imb = pd.DataFrame({"n": vc, "%": (vc / vc.sum() * 100).round(2)}); imb.to_csv(TAB / "class_balance_train.csv")
 log(imb.to_string())
@@ -111,7 +114,7 @@ for i, v in enumerate(b.values): ax[1].text(i, v + 15, f"{v} ({v/b.sum()*100:.1f
 plt.tight_layout(); plt.savefig(OUT / "01_target_distribution.png", dpi=140); plt.close()
 
 # ======================= C. BIẾN SỐ =======================
-log("\n" + "=" * 70, "\nC. BIẾN SỐ (tập train)\n", "=" * 70)
+log("\n" + "=" * 70 + "\nC. BIẾN SỐ (tập train)\n" + "=" * 70)
 desc = tr[P.NUMERIC_COLS].describe().T.round(2); desc.to_csv(TAB / "numeric_describe.csv"); log(desc.to_string())
 # Kiểm định khác biệt giữa các lớp (Kruskal-Wallis) + effect size epsilon^2.
 kw = []
@@ -126,7 +129,7 @@ log("\nBiến số vs target (Kruskal-Wallis, eps2: ~0.01 nhỏ, 0.06 vừa, 0.1
 
 fig, axes = plt.subplots(3, 6, figsize=(18, 9.5)); axes = axes.ravel()
 for ax, c in zip(axes, kw.feature.tolist()[:18]):
-    sns.boxplot(data=tr, x=P.TARGET_COL, y=c, order=P.CLASS_ORDER, palette=COL, ax=ax, fliersize=1.5, linewidth=0.8)
+    sns.boxplot(data=tr, x=P.TARGET_COL, y=c, hue=P.TARGET_COL, order=P.CLASS_ORDER, palette=COL, legend=False, ax=ax, fliersize=1.5, linewidth=0.8)
     ax.set_xlabel(""); ax.set_title(c, fontsize=9); ax.tick_params(axis="x", labelsize=7)
 plt.suptitle("Tất cả 18 biến số khác biệt theo lớp (xếp theo effect size)", y=1.0); plt.tight_layout()
 plt.savefig(OUT / "02_numeric_boxplots.png", dpi=130); plt.close()
@@ -145,7 +148,7 @@ sns.heatmap(cm, mask=mask, cmap="RdBu_r", vmin=-1, vmax=1, center=0, linewidths=
 plt.title("Tương quan Spearman giữa các biến số"); plt.tight_layout(); plt.savefig(OUT / "04_corr_heatmap.png", dpi=130); plt.close()
 
 # ======================= D. BIẾN DANH MỤC / NHỊ PHÂN =======================
-log("\n" + "=" * 70, "\nD. BIẾN DANH MỤC & NHỊ PHÂN (tập train) - tỷ lệ Dropout theo nhóm\n", "=" * 70)
+log("\n" + "=" * 70 + "\nD. BIẾN DANH MỤC & NHỊ PHÂN (tập train) - tỷ lệ Dropout theo nhóm\n" + "=" * 70)
 def cramers_v(x, y):
     t = pd.crosstab(x, y); chi2 = stats.chi2_contingency(t)[0]; n = t.values.sum(); r, k = t.shape
     phi2 = max(0, chi2 / n - (k - 1) * (r - 1) / (n - 1)); rc, kc = r - (r - 1) ** 2 / (n - 1), k - (k - 1) ** 2 / (n - 1)
@@ -178,40 +181,42 @@ plt.tight_layout(); plt.savefig(OUT / "06_course_dropout_rate.png", dpi=140); pl
 
 # Nhóm tuổi.
 tr["age_group"] = pd.cut(tr.age_at_enrollment, [0, 19, 21, 24, 29, 100], labels=["<=19", "20-21", "22-24", "25-29", "30+"])
-ag = tr.groupby("age_group")[P.TARGET_BIN].agg(["size", "mean"]); ag["mean"] = (ag["mean"] * 100).round(1)
+ag = tr.groupby("age_group", observed=False)[P.TARGET_BIN].agg(["size", "mean"]); ag["mean"] = (ag["mean"] * 100).round(1)
 ag.to_csv(TAB / "age_group_dropout.csv"); log("\nTỷ lệ Dropout theo nhóm tuổi:\n" + ag.to_string())
 ao = tr.groupby("application_order")[P.TARGET_BIN].agg(["size", "mean"]); ao["mean"] = (ao["mean"] * 100).round(1)
 log("\nTỷ lệ Dropout theo thứ tự nguyện vọng:\n" + ao.to_string())
 
 # ======================= E. MỐC THỜI GIAN =======================
-log("\n" + "=" * 70, "\nE. KHẢO SÁT 3 MỐC THỜI GIAN - baseline tham chiếu (KHÔNG phải kết quả chính thức của Người 4)\n", "=" * 70)
+log("\n" + "=" * 70 + "\nE. KHẢO SÁT 3 MỐC THỜI GIAN - baseline tham chiếu (KHÔNG phải kết quả chính thức của Người 4)\n" + "=" * 70)
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import recall_score, average_precision_score, f1_score
 rows = []
+val_base = None
 for stage in P.STAGES:
     Xtr_, ytr_ = P.load_split(stage, "train"); Xva_, yva_ = P.load_split(stage, "val")
+    val_base = float(yva_.mean())
     for name, enc, clf in [("LogReg", "onehot", LogisticRegression(max_iter=2000, class_weight="balanced")),
                            ("RF", "tree", RandomForestClassifier(300, class_weight="balanced", min_samples_leaf=3, random_state=P.SEED, n_jobs=-1))]:
         pipe = Pipeline([("pre", P.build_preprocessor(stage, enc)), ("clf", clf)]).fit(Xtr_, ytr_)
         pr = pipe.predict_proba(Xva_)[:, 1]; pd_ = (pr >= .5).astype(int)
         rows.append((stage, name, round(recall_score(yva_, pd_), 3), round(f1_score(yva_, pd_, average="macro"), 3), round(average_precision_score(yva_, pr), 3)))
 bl = pd.DataFrame(rows, columns=["moc", "model", "Recall_Dropout", "MacroF1_binary", "PR_AUC"]); bl.to_csv(TAB / "baseline_by_stage_VAL.csv", index=False)
-log(bl.to_string(index=False)); log(f"(PR-AUC ngẫu nhiên = {tr[P.TARGET_BIN].mean():.3f}; đánh giá trên VAL, chỉ để kiểm tra pipeline chạy đúng.)")
+log(bl.to_string(index=False)); log(f"(PR-AUC ngẫu nhiên trên val = {val_base:.3f}; đánh giá trên VAL, chỉ để kiểm tra pipeline chạy đúng.)")
 
 fig, ax = plt.subplots(figsize=(6.5, 3.6))
-sns.barplot(data=bl, x="moc", y="PR_AUC", hue="model", ax=ax, palette=["#00798c", "#edae49"]); ax.axhline(tr[P.TARGET_BIN].mean(), color="k", ls="--", lw=1)
+sns.barplot(data=bl, x="moc", y="PR_AUC", hue="model", ax=ax, palette=["#00798c", "#edae49"]); ax.axhline(val_base, color="k", ls="--", lw=1)
 ax.set_title("Baseline PR-AUC theo mốc thời gian (val)"); plt.tight_layout(); plt.savefig(OUT / "07_baseline_by_stage.png", dpi=140); plt.close()
 
 # Dropout theo kỳ 1 approved.
 tr["cu1_appr_bin"] = pd.cut(tr.cu1_approved, [-1, 0, 2, 4, 6, 100], labels=["0", "1-2", "3-4", "5-6", "7+"])
-ap = tr.groupby("cu1_appr_bin")[P.TARGET_BIN].agg(["size", "mean"]); ap["mean"] = (ap["mean"] * 100).round(1)
+ap = tr.groupby("cu1_appr_bin", observed=False)[P.TARGET_BIN].agg(["size", "mean"]); ap["mean"] = (ap["mean"] * 100).round(1)
 log("\nTỷ lệ Dropout theo số môn đậu kỳ 1:\n" + ap.to_string())
 
 # ======================= F. RÒ RỈ THEO THỜI GIAN =======================
-log("\n" + "=" * 70, "\nF. RỦI RO RÒ RỈ THEO THỜI GIAN (cần Người 4/5 lưu ý)\n", "=" * 70)
-dr = full[full[P.TARGET_COL] == "Dropout"]; gr = full[full[P.TARGET_COL] == "Graduate"]
+log("\n" + "=" * 70 + "\nF. RỦI RO RÒ RỈ THEO THỜI GIAN (tập train, cần Người 4/5 lưu ý)\n" + "=" * 70)
+dr = tr[tr[P.TARGET_COL] == "Dropout"]; gr = tr[tr[P.TARGET_COL] == "Graduate"]
 log(f"[Kỳ 2] SV Dropout có cu2_approved=0: {(dr.cu2_approved==0).mean()*100:.1f}% (Graduate: {(gr.cu2_approved==0).mean()*100:.1f}%)")
 log(f"[Kỳ 2] SV Dropout có cu2_evaluations=0 (không đi thi kỳ 2): {(dr.cu2_evaluations==0).mean()*100:.1f}%; median cu2_grade = {dr.cu2_grade.median():.1f}")
 log("-> Các chỉ số kỳ 2 của SV Dropout phản ánh việc ĐÃ bỏ học giữa/cuối kỳ 2 => mốc 'sau kỳ 2' đạt độ chính xác cao phần nào là 'phát hiện muộn / hậu nghiệm', không phải dự báo sớm. Cần nói rõ trong báo cáo.")
@@ -225,12 +230,13 @@ for nm, cols in [("enroll (đầy đủ)", e1), ("enroll STRICT (bỏ debtor, tu
     rows.append((nm, len(cols), round(recall_score(yb, (pr >= .5).astype(int)), 3), round(average_precision_score(yb, pr), 3)))
 st = pd.DataFrame(rows, columns=["bo_dac_trung_nhap_hoc", "n_feat", "Recall_Dropout", "PR_AUC"]); st.to_csv(TAB / "enroll_strict_vs_full_VAL.csv", index=False, encoding="utf-8-sig")
 log("\nẢnh hưởng của 2 biến tài chính 'mơ hồ thời điểm' ở mốc nhập học (RF, val):\n" + st.to_string(index=False))
-log("-> tuition_up_to_date: 87% Dropout khi =0 (n=368). Nếu biến này được ghi nhận SAU khi SV bỏ học thì mốc nhập học bị thổi phồng. Đề nghị báo cáo CẢ HAI phiên bản (full & strict).")
+tu0 = tr[tr.tuition_up_to_date == 0]
+log(f"-> tuition_up_to_date: {tu0[P.TARGET_BIN].mean()*100:.1f}% Dropout khi =0 (n={len(tu0)} trên train). Nếu biến này được ghi nhận SAU khi SV bỏ học thì mốc nhập học bị thổi phồng. Đề nghị báo cáo CẢ HAI phiên bản (full & strict).")
 log("Lưu ý thêm: tài liệu UCI không ghi rõ thời điểm đo 'Debtor'/'Tuition fees up to date' => đặt vào nhóm 'cẩn thận', không khẳng định có rò rỉ.")
 
 # ======================= G. ENROLLED NHIỄU =======================
-log("\n" + "=" * 70, "\nG. LỚP 'ENROLLED' (đang học, kết quả chưa rõ)\n", "=" * 70)
+log("\n" + "=" * 70 + "\nG. LỚP 'ENROLLED' (đang học, kết quả chưa rõ)\n" + "=" * 70)
 mid = tr.groupby(P.TARGET_COL)[["cu1_approved", "cu2_approved", "cu1_grade", "cu2_grade", "age_at_enrollment"]].mean().round(2).reindex(P.CLASS_ORDER)
 log(mid.to_string()); log("-> Enrolled nằm GIỮA Dropout và Graduate về học lực => ranh giới mờ, dễ bị nhầm. Đây là nguồn nhiễu chính của bài toán 3 lớp (để Người 5 phân tích lỗi).")
-open(OUT / "eda_findings.txt", "w", encoding="utf-8").write("\n".join(lines))
+(OUT / "eda_findings.txt").write_text("\n".join(lines), encoding="utf-8")
 print("\nDONE ->", OUT)
