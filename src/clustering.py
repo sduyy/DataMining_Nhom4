@@ -182,7 +182,7 @@ def build_persona_tables(df_all: pd.DataFrame, meta: dict[int, tuple[str, str]])
     tr = df_all[df_all["split"] == "train"]
     cids = sorted(meta)
     num_cols = [
-        "age_at_enrollment", "admission_grade", "previous_qualification_grade",
+        "age_at_enrollment", "admission_grade", "previous_qualification_grade", "application_order",
         "cu1_credited", "cu1_enrolled", "cu1_evaluations", "cu1_approved", "cu1_grade", "cu1_without_eval",
         "cu2_credited", "cu2_enrolled", "cu2_evaluations", "cu2_approved", "cu2_grade", "cu2_without_eval",
     ]
@@ -290,13 +290,14 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
     for i, v in enumerate(ct["Dropout"]):
         ax[0].text(max(v / 2, 4.0), i, f"{v:.1f}%", va="center", ha="center", color="white", fontweight="bold", fontsize=8)
 
-    stab = df.groupby(["cluster_id", "split"])[P.TARGET_BIN].mean().mul(100).reset_index(name="dropout_pct")
+    df_tv = df[df["split"].isin(["train", "val"])]
+    stab = df_tv.groupby(["cluster_id", "split"])[P.TARGET_BIN].mean().mul(100).reset_index(name="dropout_pct")
     stab["lbl"] = stab["cluster_id"].map(lambda c: f"C{c}")
     sns.barplot(data=stab, x="lbl", y="dropout_pct", hue="split", order=[f"C{c}" for c in cids],
-                hue_order=["train", "val", "test"], palette=["#264653", "#2a9d8f", "#e9c46a"], ax=ax[1])
+                hue_order=["train", "val"], palette=["#264653", "#2a9d8f"], ax=ax[1])
     ax[1].axhline(base, color="#d1495b", ls="--", lw=1.1, label=f"Nền train ({base:.1f}%)")
     ax[1].set(xlabel="Cụm (cluster_id)", ylabel="Tỷ lệ Dropout (%)")
-    ax[1].set_title("Độ ổn định tỷ lệ Dropout giữa Train / Val / Test", pad=26)
+    ax[1].set_title("Độ ổn định tỷ lệ Dropout giữa Train / Val (không mở Test)", pad=26)
     ax[1].legend(fontsize=8, loc="upper right")
     save_fig("04_persona_risk_and_stability.png")
 
@@ -322,7 +323,10 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
         ax[0].scatter(X_pca[m, 0], X_pca[m, 1], s=10, alpha=0.45, color=pal_c[i % len(pal_c)], label=f"C{c}: {meta[c][0]}")
         ax[1].scatter(X_pca[m, 0], X_pca[m, 2], s=10, alpha=0.45, color=pal_c[i % len(pal_c)])
     ax[0].set(title=f"PC1 vs PC2 theo cluster (tổng {pca_var[:2].sum()*100:.1f}%)", xlabel=f"PC1 ({pca_var[0]*100:.1f}%)", ylabel=f"PC2 ({pca_var[1]*100:.1f}%)")
-    ax[1].set(title=f"PC1 vs PC3 (tách C4 đầu vào cao & C5)", xlabel=f"PC1 ({pca_var[0]*100:.1f}%)", ylabel=f"PC3 ({pca_var[2]*100:.1f}%)")
+    hi_c = next((f"C{c}" for c, (nm, _) in meta.items() if "Đầu vào cao" in nm), None)
+    disp_c = next((f"C{c}" for c, (nm, _) in meta.items() if "xa nhà" in nm), None)
+    pc13_title = f"PC1 vs PC3 (tách {hi_c} đầu vào cao & {disp_c})" if (hi_c and disp_c) else "PC1 vs PC3 theo cluster"
+    ax[1].set(title=pc13_title, xlabel=f"PC1 ({pca_var[0]*100:.1f}%)", ylabel=f"PC3 ({pca_var[2]*100:.1f}%)")
     ax[0].legend(fontsize=6.8, markerscale=1.6, loc="best")
     for t_lbl, col in [("Dropout", "#d1495b"), ("Enrolled", "#edae49"), ("Graduate", "#00798c")]:
         m = tr_m & (df[P.TARGET_COL].values == t_lbl)
@@ -340,7 +344,10 @@ def main() -> None:
     lines = []
     def log(*a): s = " ".join(str(x) for x in a); print(s); lines.append(s)
 
-    df = P.load_clean().merge(pd.read_csv(P.PROC_DIR / "splits.csv"), on=P.ID_COL)
+    splits_path = P.PROC_DIR / "splits.csv"
+    if not splits_path.exists():
+        raise FileNotFoundError(f"Chưa có {splits_path}. Hãy chạy trước: python src/make_splits.py")
+    df = P.load_clean().merge(pd.read_csv(splits_path), on=P.ID_COL)
     df["no_cu_record"] = ((df["cu1_enrolled"] == 0) & (df["cu2_enrolled"] == 0)).astype(int)
     tr_mask = (df["split"] == "train").values
     df_tr = df[tr_mask].reset_index(drop=True)
@@ -373,15 +380,21 @@ def main() -> None:
     k_df.to_csv(TAB_DIR / "k_selection_metrics.csv", index=False, encoding="utf-8-sig")
     log(k_df.to_string(index=False))
 
-    # Gán cụm K=6, kiểm tra seed=99 & đối chiếu K-Means / HC-Gower
+    # Gán cụm K=6 (giữ nguyên nhãn fit trên train, chỉ predict ngoài mẫu cho val/test), kiểm tra seed=99 & đối chiếu K-Means / HC-Gower
     kp_best, kp_tr_raw = art["kp_best"], art["kp_labels"]
     kp_alt = KPrototypes(n_clusters=BEST_K, gamma=KP_GAMMA, init=KP_INIT, n_init=KP_N_INIT, random_state=99, n_jobs=-1).fit_predict(X_mix_all[tr_mask], categorical=cat_idx)
-    df["cluster_id"] = pd.Series(kp_best.predict(X_mix_all, categorical=cat_idx)).map(remap_by_dropout(kp_tr_raw, y_tr_bin)).astype(int).values
+    kp_raw_all = np.empty(len(df), dtype=int)
+    kp_raw_all[tr_mask] = kp_tr_raw
+    kp_raw_all[~tr_mask] = kp_best.predict(X_mix_all[~tr_mask], categorical=cat_idx)
+    df["cluster_id"] = pd.Series(kp_raw_all).map(remap_by_dropout(kp_tr_raw, y_tr_bin)).astype(int).values
     meta = resolve_personas(df[tr_mask])
     df["persona_name"] = df["cluster_id"].map(lambda c: meta[c][0])
 
     km_best, km_tr_raw = art["km_best"], art["km_labels"]
-    df["kmeans_cluster_id"] = pd.Series(km_best.predict(X_num_all)).map(remap_by_dropout(km_tr_raw, y_tr_bin)).astype(int).values
+    km_raw_all = np.empty(len(df), dtype=int)
+    km_raw_all[tr_mask] = km_tr_raw
+    km_raw_all[~tr_mask] = km_best.predict(X_num_all[~tr_mask])
+    df["kmeans_cluster_id"] = pd.Series(km_raw_all).map(remap_by_dropout(km_tr_raw, y_tr_bin)).astype(int).values
     hc_tr_raw = fcluster(art["Z_complete"], t=BEST_K, criterion="maxclust") - 1
     hc_tr_id = pd.Series(hc_tr_raw).map(remap_by_dropout(hc_tr_raw, y_tr_bin)).astype(int).to_numpy()
     kp_tr_id, km_tr_id = df.loc[tr_mask, "cluster_id"].to_numpy(), df.loc[tr_mask, "kmeans_cluster_id"].to_numpy()
@@ -410,14 +423,20 @@ def main() -> None:
     if blind.any():
         log(f"[Lưu ý XAI/Luật kết hợp] {int(blind.sum())} SV train thuộc cụm an toàn (K-Prototypes) nhưng rơi vào C0 (K-Means), Dropout = {df.loc[blind, P.TARGET_BIN].mean()*100:.1f}%.")
 
-    # Độ ổn định qua splits & hồ sơ chân dung
-    stab_df = (df.groupby(["split", "cluster_id"])[P.TARGET_BIN].agg(n="size", dropout_pct=lambda s: round(float(s.mean() * 100), 1))
-               .reset_index().assign(persona_name=lambda d: d["cluster_id"].map(lambda c: meta[c][0])))
+    # Độ ổn định qua splits (target chỉ xem trên train/val; test chỉ kiểm tra phân bổ kích thước cụm, không mở nhãn)
+    stab_df = (df.groupby(["split", "cluster_id"]).size().reset_index(name="n")
+               .assign(persona_name=lambda d: d["cluster_id"].map(lambda c: meta[c][0])))
     stab_df["pct_of_split"] = (stab_df["n"] / stab_df.groupby("split")["n"].transform("sum") * 100).round(1)
+    tv_drop = (df[df["split"].isin(["train", "val"])].groupby(["split", "cluster_id"])[P.TARGET_BIN]
+               .mean().mul(100).round(1).reset_index(name="dropout_pct"))
+    stab_df = stab_df.merge(tv_drop, on=["split", "cluster_id"], how="left")
     stab_df = stab_df[["split", "cluster_id", "persona_name", "n", "pct_of_split", "dropout_pct"]]
     stab_df.to_csv(TAB_DIR / "cluster_stability_splits.csv", index=False, encoding="utf-8-sig")
-    log("\n" + "=" * 76 + "\n3. ĐỘ ỔN ĐỊNH TỶ LỆ DROPOUT QUA TRAIN / VAL / TEST\n" + "=" * 76)
-    log(stab_df.pivot(index=["cluster_id", "persona_name"], columns="split", values="dropout_pct")[["train", "val", "test"]].to_string())
+    log("\n" + "=" * 76 + "\n3. ĐỘ ỔN ĐỊNH PHÂN BỔ CỤM (TRAIN/VAL/TEST) & DROPOUT (TRAIN/VAL)\n" + "=" * 76)
+    log("Tỷ lệ kích thước cụm (%) trên từng tập (không dùng target):")
+    log(stab_df.pivot(index=["cluster_id", "persona_name"], columns="split", values="pct_of_split")[["train", "val", "test"]].to_string())
+    log("\nTỷ lệ Dropout (%) trên train vs val (giữ kín nhãn test theo Quy tắc 1):")
+    log(stab_df[stab_df["split"].isin(["train", "val"])].pivot(index=["cluster_id", "persona_name"], columns="split", values="dropout_pct")[["train", "val"]].to_string())
 
     prof_df, cat_df = build_persona_tables(df, meta)
     prof_df.to_csv(TAB_DIR / "persona_profiles.csv", index=False, encoding="utf-8-sig")
