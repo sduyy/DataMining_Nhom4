@@ -1,0 +1,199 @@
+{
+  "n_models": 8,
+  "max_reload_proba_diff": 5e-07,
+  "models": [
+    {
+      "file": "models/binary__enroll_strict__XGBoost.joblib",
+      "target": "binary",
+      "stage_key": "enroll_strict",
+      "stage": "enroll",
+      "strict": true,
+      "feature_set": "raw",
+      "model": "XGBoost",
+      "encoding": "tree",
+      "n_features_in": 22,
+      "n_features_out": 22,
+      "thresholds": {
+        "t_f2": 0.27,
+        "t_yellow": 0.34,
+        "t_red": 0.74
+      },
+      "test_metrics": {
+        "recall_dropout": 0.6479,
+        "precision_dropout": 0.5036,
+        "f1_dropout": 0.5667,
+        "macro_f1": 0.6579,
+        "pr_auc_dropout": 0.6068,
+        "roc_auc_dropout": 0.7493
+      },
+      "size_kb": 67.5
+    },
+    {
+      "file": "models/binary__enroll_full__RandomForest.joblib",
+      "target": "binary",
+      "stage_key": "enroll_full",
+      "stage": "enroll",
+      "strict": false,
+      "feature_set": "raw",
+      "model": "RandomForest",
+      "encoding": "tree",
+      "n_features_in": 24,
+      "n_features_out": 24,
+      "thresholds": {
+        "t_f2": 0.24,
+        "t_yellow": 0.3,
+        "t_red": 0.61
+      },
+      "test_metrics": {
+        "recall_dropout": 0.6526,
+        "precision_dropout": 0.572,
+        "f1_dropout": 0.6096,
+        "macro_f1": 0.7028,
+        "pr_auc_dropout": 0.7059,
+        "roc_auc_dropout": 0.7922
+      },
+      "size_kb": 3961.7
+    },
+    {
+      "file": "models/binary__sem1__LogReg.joblib",
+      "target": "binary",
+      "stage_key": "sem1",
+      "stage": "sem1",
+      "strict": false,
+      "feature_set": "raw",
+      "model": "LogReg",
+      "encoding": "onehot",
+      "n_features_in": 30,
+      "n_features_out": 102,
+      "thresholds": {
+        "t_f2": 0.39,
+        "t_yellow": 0.36,
+        "t_red": 0.59
+      },
+      "test_metrics": {
+        "recall_dropout": 0.7887,
+        "precision_dropout": 0.7304,
+        "f1_dropout": 0.7585,
+        "macro_f1": 0.8188,
+        "pr_auc_dropout": 0.8595,
+        "roc_auc_dropout": 0.9049
+      },
+      "size_kb": 4.8
+    },
+    {
+      "file": "models/binary__sem2__XGBoost.joblib",
+      "target": "binary",
+      "stage_key": "sem2",
+      "stage": "sem2",
+      "strict": false,
+      "feature_set": "engineered",
+      "model": "XGBoost",
+      "encoding": "tree",
+      "n_features_in": 48,
+      "n_features_out": 48,
+      "thresholds": {
+        "t_f2": 0.32,
+        "t_yellow": 0.42,
+        "t_red": 0.57
+      },
+      "test_metrics": {
+        "recall_dropout": 0.8075,
+        "precision_dropout": 0.7644,
+        "f1_dropout": 0.7854,
+        "macro_f1": 0.8399,
+        "pr_auc_dropout": 0.8829,
+        "roc_auc_dropout": 0.9187
+      },
+      "size_kb": 241.2
+    },
+    {
+      "file": "models/multi__enroll_strict__LightGBM.joblib",
+      "target": "multi",
+      "stage_key": "enroll_strict",
+      "stage": "enroll",
+      "strict": true,
+      "feature_set": "raw",
+      "model": "LightGBM",
+      "encoding": "tree",
+      "n_features_in": 22,
+      "n_features_out": 22,
+      "thresholds": null,
+      "test_metrics": {
+        "recall_dropout": 0.5399,
+        "precision_dropout": 0.5399,
+        "f1_dropout": 0.5399,
+        "macro_f1": 0.5179,
+        "pr_auc_dropout": 0.5964,
+        "roc_auc_dropout": 0.7523
+      },
+      "size_kb": 791.9
+    },
+    {
+      "file": "models/multi__enroll_full__XGBoost.joblib",
+      "target": "multi",
+      "stage_key": "enroll_full",
+      "stage": "enroll",
+      "strict": false,
+      "feature_set": "raw",
+      "model": "XGBoost",
+      "encoding": "tree",
+      "n_features_in": 24,
+      "n_features_out": 24,
+      "thresholds": null,
+      "test_metrics": {
+        "recall_dropout": 0.5822,
+        "precision_dropout": 0.6392,
+        "f1_dropout": 0.6093,
+        "macro_f1": 0.5553,
+        "pr_auc_dropout": 0.7113,
+        "roc_auc_dropout": 0.8012
+      },
+      "size_kb": 750.6
+    },
+    {
+      "file": "models/multi__sem1__LogReg.joblib",
+      "target": "multi",
+      "stage_key": "sem1",
+      "stage": "sem1",
+      "strict": false,
+      "feature_set": "raw",
+      "model": "LogReg",
+      "encoding": "onehot",
+      "n_features_in": 30,
+      "n_features_out": 102,
+      "thresholds": null,
+      "test_metrics": {
+        "recall_dropout": 0.6573,
+        "precision_dropout": 0.7955,
+        "f1_dropout": 0.7198,
+        "macro_f1": 0.6622,
+        "pr_auc_dropout": 0.853,
+        "roc_auc_dropout": 0.9003
+      },
+      "size_kb": 6.4
+    },
+    {
+      "file": "models/multi__sem2__LogReg.joblib",
+      "target": "multi",
+      "stage_key": "sem2",
+      "stage": "sem2",
+      "strict": false,
+      "feature_set": "raw",
+      "model": "LogReg",
+      "encoding": "onehot",
+      "n_features_in": 36,
+      "n_features_out": 108,
+      "thresholds": null,
+      "test_metrics": {
+        "recall_dropout": 0.6901,
+        "precision_dropout": 0.8448,
+        "f1_dropout": 0.7597,
+        "macro_f1": 0.7038,
+        "pr_auc_dropout": 0.8855,
+        "roc_auc_dropout": 0.9213
+      },
+      "size_kb": 6.7
+    }
+  ],
+  "duy_usage_example": "import joblib; b = joblib.load('models/binary__sem1__LogReg.joblib'); pipe = b['pipeline']; feat_names = b['feature_names_out']; X_tr_enc = pipe.named_steps['pre'].transform(X_tr)"
+}
