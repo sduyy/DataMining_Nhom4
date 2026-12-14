@@ -339,9 +339,10 @@ def apply_binning(df: pd.DataFrame, spec: dict, stage: str = "full") -> pd.DataF
     out["app_mode"] = _map_rare(df["application_mode"], P.APPLICATION_MODE_LABELS, keep["application_mode"])
     out["marital"] = _map_rare(df["marital_status"], P.MARITAL_LABELS, keep["marital_status"])
 
-    # Nhóm kỳ 1 (dùng cho cả 'early' và 'full')
-    out["no_cu_record"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["no_cu_record"] == 1, "Yes")
-    out["sem1_approval"] = _bin_approval(df["approval_rate_1"], df["no_cu_record"])
+    # Nhóm kỳ 1 (dùng cho cả 'early' và 'full'; ở 'early' chỉ dùng cu1_enrolled để không phụ thuộc kỳ 2)
+    no_cu_flag = (df["cu1_enrolled"] == 0).astype(int) if stage == "early" else df["no_cu_record"]
+    out["no_cu_record"] = pd.Series(pd.NA, index=idx, dtype="string").mask(no_cu_flag == 1, "Yes")
+    out["sem1_approval"] = _bin_approval(df["approval_rate_1"], no_cu_flag)
     out["sem1_grade"] = _bin_sem_grade(df["cu1_grade"], q["cu1_grade_pos"])
     out["sem1_without_eval"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["cu1_without_eval"] > 0, ">=1")
     out["sem1_credited"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["cu1_credited"] > 0, ">=1")
@@ -770,6 +771,7 @@ def _plot_paired_conf_barh(
     lift_col: str,
     lift_prefix: str = "Lift",
     show_n_val: bool = False,
+    title_pad: int = 22,
 ) -> None:
     """Vẽ biểu đồ cột ngang so sánh Confidence Train vs Val cho danh sách luật."""
     if df.empty:
@@ -801,7 +803,7 @@ def _plot_paired_conf_barh(
     ax.set_yticklabels(labels, fontsize=8.2)
     ax.set_xlim(0, 128 if show_n_val else 124)
     ax.set_xlabel("Confidence (% bỏ học)")
-    ax.set_title(title, fontsize=10.5, fontweight="bold", pad=22)
+    ax.set_title(title, fontsize=10.5, fontweight="bold", pad=title_pad)
     ax.grid(axis="x", linestyle=":", alpha=0.6)
     ax.grid(axis="y", visible=False)
 
@@ -889,7 +891,7 @@ def plot_all(
     plt.close(fig)
 
     # 3. 03_cluster_specific_rules.png
-    fig, axes = plt.subplots(3, 1, figsize=(12.5, 11.6))
+    fig, axes = plt.subplots(3, 1, figsize=(12.5, 12.6))
     for ax, cid in zip(axes, HIGH_RISK_CLUSTERS):
         sub_all = cluster_rules_df[cluster_rules_df["cluster_id"] == cid].copy()
         persona = str(sub_all["persona_name"].iloc[0])
@@ -901,12 +903,12 @@ def plot_all(
             f"({len(sub_all)} luật, loại {n_unstable} luật Unstable khỏi top)"
         )
         _plot_paired_conf_barh(
-            ax, sub_pick, title, base_c, lift_col="lift_in_cluster_train", lift_prefix="Lift_c", show_n_val=True
+            ax, sub_pick, title, base_c, lift_col="lift_in_cluster_train", lift_prefix="Lift_c", show_n_val=True, title_pad=34
         )
         ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.01), ncol=3, frameon=True, fontsize=8.0)
 
-    fig.suptitle("Luật rủi ro đặc thù theo từng Cụm rủi ro cao (Train vs Val)", fontsize=12.5, fontweight="bold", y=1.005)
-    fig.tight_layout(h_pad=2.4)
+    fig.suptitle("Luật rủi ro đặc thù theo từng Cụm rủi ro cao (Train vs Val)", fontsize=12.5, fontweight="bold", y=1.01)
+    fig.tight_layout(h_pad=2.8)
     fig.savefig(out_dir / "03_cluster_specific_rules.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
@@ -1011,16 +1013,36 @@ def write_findings_report(
     lines.append("2. LUẬT KẾT HỢP TOÀN CỤC - GLOBAL FULL & GLOBAL EARLY (BƯỚC 2)")
     lines.append("=" * 80)
     g_cols = ["antecedents_str", "count_train", "support", "confidence", "lift", "ant_count_val", "confidence_val", "lift_val", "val_status"]
-    lines.append(f"\n[Global Full - đến kỳ 2] {len(global_full_df)} luật sau lọc thừa | 100% Robust trên VAL. Top 10:")
+    full_rob = int(global_full_df["robust_on_val"].sum())
+    full_rob_pct = (full_rob / len(global_full_df) * 100.0) if len(global_full_df) else 0.0
+    early_rob = int(global_early_df["robust_on_val"].sum())
+    early_rob_pct = (early_rob / len(global_early_df) * 100.0) if len(global_early_df) else 0.0
+    lines.append(f"\n[Global Full - đến kỳ 2] {len(global_full_df)} luật sau lọc thừa | {full_rob}/{len(global_full_df)} ({full_rob_pct:.1f}%) Robust trên VAL. Top 10:")
     lines.append(global_full_df[g_cols].head(10).to_string(index=False))
-    lines.append(f"\n[Global Early - nhập học + kỳ 1] {len(global_early_df)} luật sau lọc thừa | 100% Robust trên VAL. Top 10:")
+    lines.append(f"\n[Global Early - nhập học + kỳ 1] {len(global_early_df)} luật sau lọc thừa | {early_rob}/{len(global_early_df)} ({early_rob_pct:.1f}%) Robust trên VAL. Top 10:")
     lines.append(global_early_df[g_cols].head(10).to_string(index=False))
     lines.append("\n-> Diễn giải toàn cục:")
-    lines.append("   * Ngay từ sau kỳ 1 (Global Early), tổ hợp [admission_grade=Low & age=>23 & sem1_approval=0pct] đạt Confidence 100.0% "
-                 "(105/105 SV train, 26/26 SV val, Lift=3.11).")
-    lines.append("   * Nhóm yếu tố tài chính + học vụ kỳ 1 như [sem1_approval=0pct & tuition=Late] (97.7% train, 95.2% val) và "
-                 "[age=>23 & gender=male & tuition=Late] (97.3% train, 95.7% val) cho thấy cảnh báo sớm khả thi ngay sau kỳ 1.")
-    lines.append("   * Ở cuối kỳ 2 (Global Full), chỉ riêng [sem2_approval=0pct] đã bao phủ 482 SV train với Confidence 94.2% (val 93.3%).")
+    if not global_early_df.empty:
+        top_e = global_early_df.iloc[0]
+        lines.append(
+            f"   * Ngay từ sau kỳ 1 (Global Early), tổ hợp [{top_e['antecedents_str']}] dẫn đầu với "
+            f"Confidence {top_e['confidence']*100:.1f}% ({int(top_e['support_count_train'])}/{int(top_e['count_train'])} SV train, "
+            f"{int(top_e['both_count_val'])}/{int(top_e['ant_count_val'])} SV val, Lift={top_e['lift']:.2f})."
+        )
+    if len(global_early_df) >= 3:
+        r2, r3 = global_early_df.iloc[1], global_early_df.iloc[2]
+        lines.append(
+            f"   * Nhóm yếu tố tài chính + học vụ kỳ 1 như [{r2['antecedents_str']}] "
+            f"({r2['confidence']*100:.1f}% train, {r2['confidence_val']*100:.1f}% val) và [{r3['antecedents_str']}] "
+            f"({r3['confidence']*100:.1f}% train, {r3['confidence_val']*100:.1f}% val) cho thấy cảnh báo sớm khả thi ngay sau kỳ 1."
+        )
+    sem2_zero = global_full_df[global_full_df["antecedents_str"] == "sem2_approval=0pct"]
+    if not sem2_zero.empty:
+        s2r = sem2_zero.iloc[0]
+        lines.append(
+            f"   * Ở cuối kỳ 2 (Global Full), chỉ riêng [sem2_approval=0pct] đã bao phủ {int(s2r['count_train'])} SV train "
+            f"với Confidence {s2r['confidence']*100:.1f}% (val {s2r['confidence_val']*100:.1f}%)."
+        )
 
     lines.append("\n" + "=" * 80)
     lines.append("3. LUẬT ĐẶC THÙ CHO 3 CỤM RỦI RO CAO (BƯỚC 3)")
@@ -1036,20 +1058,55 @@ def write_findings_report(
         lines.append(sub[c_cols].head(8).to_string(index=False))
 
     lines.append("\n-> Diễn giải cơ chế riêng của từng cụm:")
-    lines.append("   * Cụm 0 (93.3% Dropout): Đã rơi vào khủng hoảng kép học lực + tài chính rất sớm; các luật kết hợp đầu vào thấp + tuổi >23 "
-                 "+ rớt hết kỳ 1 hoặc chậm học phí đẩy rủi ro lên 98-100% (44/51 luật Robust trên VAL).")
-    lines.append("   * Cụm 1 (53.8% Dropout): Nhóm vắng thi/bỏ đánh giá chỉ thực sự bỏ học hẳn khi sang kỳ 2 trượt về 0 môn đậu "
-                 "(sem2_approval=0pct đạt 94.1% train, 83.3% val), nhất là ở SV >23 tuổi hoặc không có học bổng.")
-    lines.append("   * Cụm 2 (45.5% Dropout - Animation thiếu dữ liệu môn học): 180 SV ngành Animation có toàn bộ 12 cột kỳ 1-2 bằng 0 trong dữ liệu gốc UCI "
-                 "(nhưng 75 SV vẫn Graduate -> thiếu dữ liệu ghi nhận). Khi tự động loại cột học tập hằng số, yếu tố rủi ro bền vững thực sự là "
-                 "chậm học phí (tuition=Late: 88.2% train, 66.7% val, Lift_c=2.12), nợ (debtor=Yes) và không học bổng; ngược lại displaced=No bị loại là Unstable trên VAL.")
+    c0_sub = cluster_rules_df[cluster_rules_df["cluster_id"] == 0]
+    c1_sub = cluster_rules_df[cluster_rules_df["cluster_id"] == 1]
+    c2_sub = cluster_rules_df[cluster_rules_df["cluster_id"] == 2]
+    if not c0_sub.empty:
+        c0_base = c0_sub["cluster_base_dropout_train"].iloc[0] * 100.0
+        c0_rob = int(c0_sub["robust_on_val"].sum())
+        lines.append(
+            f"   * Cụm 0 ({c0_base:.1f}% Dropout): Đã rơi vào khủng hoảng kép học lực + tài chính rất sớm; các luật kết hợp đầu vào thấp + tuổi >23 "
+            f"+ rớt hết kỳ 1 hoặc chậm học phí đẩy rủi ro lên 98-100% ({c0_rob}/{len(c0_sub)} luật Robust trên VAL)."
+        )
+    if not c1_sub.empty:
+        c1_base = c1_sub["cluster_base_dropout_train"].iloc[0] * 100.0
+        c1_s2 = c1_sub[c1_sub["antecedents_str"] == "sem2_approval=0pct"]
+        s2_note = (
+            f" (sem2_approval=0pct đạt {c1_s2.iloc[0]['confidence']*100:.1f}% train, {c1_s2.iloc[0]['confidence_val']*100:.1f}% val)"
+            if not c1_s2.empty else ""
+        )
+        lines.append(
+            f"   * Cụm 1 ({c1_base:.1f}% Dropout): Nhóm vắng thi/bỏ đánh giá chỉ thực sự bỏ học hẳn khi sang kỳ 2 trượt về 0 môn đậu"
+            f"{s2_note}, nhất là ở SV >23 tuổi hoặc không có học bổng."
+        )
+    if not c2_sub.empty:
+        c2_base = c2_sub["cluster_base_dropout_train"].iloc[0] * 100.0
+        c2_tui = c2_sub[c2_sub["antecedents_str"] == "tuition=Late"]
+        tui_note = (
+            f" (tuition=Late: {c2_tui.iloc[0]['confidence']*100:.1f}% train, {c2_tui.iloc[0]['confidence_val']*100:.1f}% val, "
+            f"Lift_c train={c2_tui.iloc[0]['lift_in_cluster_train']:.2f}, val={c2_tui.iloc[0]['lift_in_cluster_val']:.2f})"
+            if not c2_tui.empty else ""
+        )
+        lines.append(
+            f"   * Cụm 2 ({c2_base:.1f}% Dropout - Animation thiếu dữ liệu môn học): 180 SV ngành Animation có toàn bộ 12 cột kỳ 1-2 bằng 0 trong dữ liệu gốc UCI "
+            f"(nhưng 75 SV vẫn Graduate -> thiếu dữ liệu ghi nhận). Khi tự động loại cột học tập hằng số, yếu tố rủi ro bền vững thực sự là "
+            f"chậm học phí{tui_note}, nợ (debtor=Yes) và không học bổng; ngược lại các luật không ổn định như displaced=No bị gắn nhãn Unstable trên VAL."
+        )
 
+    h_idx = hidden_df.set_index("metric")
+    n_hid_tr = int(h_idx.loc["n_students", "hidden_c0_train"])
     lines.append("\n" + "=" * 80)
-    lines.append("4. GIẢI MÃ NHÓM RỦI RO ẨN (23 SV AN TOÀN K-PROTOTYPES NHƯNG C0 K-MEANS)")
+    lines.append(f"4. GIẢI MÃ NHÓM RỦI RO ẨN ({n_hid_tr} SV AN TOÀN K-PROTOTYPES NHƯNG C0 K-MEANS)")
     lines.append("=" * 80)
     lines.append(hidden_df.to_string(index=False))
-    lines.append("\n-> Kết luận: 95.7% (22/23 SV) có đậu môn bình thường ở kỳ 1 và 69.6% đóng học phí đúng hạn, nhưng 95.7% bị sem2_approval=0pct "
-                 "(so với chỉ 0.5% ở nhóm an toàn còn lại) -> đây là nhóm 'gãy gánh đột ngột ở kỳ 2' (Dropout 91.3% train, 100.0% val).")
+    lines.append(
+        f"\n-> Kết luận: {h_idx.loc['pct_sem1_approval!=0pct', 'hidden_c0_train']:.1f}% có đậu môn bình thường ở kỳ 1 và "
+        f"{h_idx.loc['pct_tuition=UpToDate', 'hidden_c0_train']:.1f}% đóng học phí đúng hạn, nhưng "
+        f"{h_idx.loc['pct_sem2_approval=0pct', 'hidden_c0_train']:.1f}% bị sem2_approval=0pct "
+        f"(so với chỉ {h_idx.loc['pct_sem2_approval=0pct', 'safe_rest_train']:.1f}% ở nhóm an toàn còn lại) -> "
+        f"đây là nhóm 'gãy gánh đột ngột ở kỳ 2' (Dropout {h_idx.loc['dropout_rate_pct', 'hidden_c0_train']:.1f}% train, "
+        f"{h_idx.loc['dropout_rate_pct', 'hidden_c0_val']:.1f}% val)."
+    )
 
     lines.append("\n" + "=" * 80)
     lines.append("5. TỔNG HỢP KIỂM CHỨNG VAL (BƯỚC 4) & PROFILE DROPOUT THEO CỤM")

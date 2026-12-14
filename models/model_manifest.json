@@ -1,6 +1,7 @@
 {
   "n_models": 8,
-  "max_reload_proba_diff": 5e-07,
+  "sklearn_version": "1.10.0",
+  "max_reload_proba_diff": 5.4e-07,
   "models": [
     {
       "file": "models/binary__enroll_strict__XGBoost.joblib",
@@ -14,19 +15,19 @@
       "n_features_in": 22,
       "n_features_out": 22,
       "thresholds": {
-        "t_f2": 0.27,
-        "t_yellow": 0.34,
-        "t_red": 0.74
+        "t_f2": 0.22,
+        "t_yellow": 0.3,
+        "t_red": 0.75
       },
       "test_metrics": {
-        "recall_dropout": 0.6479,
-        "precision_dropout": 0.5036,
-        "f1_dropout": 0.5667,
-        "macro_f1": 0.6579,
-        "pr_auc_dropout": 0.6068,
-        "roc_auc_dropout": 0.7493
+        "recall_dropout": 0.6526,
+        "precision_dropout": 0.5187,
+        "f1_dropout": 0.578,
+        "macro_f1": 0.6691,
+        "pr_auc_dropout": 0.6061,
+        "roc_auc_dropout": 0.7544
       },
-      "size_kb": 67.5
+      "size_kb": 154.8
     },
     {
       "file": "models/binary__enroll_full__RandomForest.joblib",
@@ -92,19 +93,19 @@
       "n_features_in": 48,
       "n_features_out": 48,
       "thresholds": {
-        "t_f2": 0.32,
-        "t_yellow": 0.42,
-        "t_red": 0.57
+        "t_f2": 0.31,
+        "t_yellow": 0.44,
+        "t_red": 0.56
       },
       "test_metrics": {
         "recall_dropout": 0.8075,
-        "precision_dropout": 0.7644,
-        "f1_dropout": 0.7854,
-        "macro_f1": 0.8399,
-        "pr_auc_dropout": 0.8829,
-        "roc_auc_dropout": 0.9187
+        "precision_dropout": 0.7854,
+        "f1_dropout": 0.7963,
+        "macro_f1": 0.849,
+        "pr_auc_dropout": 0.8812,
+        "roc_auc_dropout": 0.9176
       },
-      "size_kb": 241.2
+      "size_kb": 240.9
     },
     {
       "file": "models/multi__enroll_strict__LightGBM.joblib",
@@ -141,14 +142,14 @@
       "n_features_out": 24,
       "thresholds": null,
       "test_metrics": {
-        "recall_dropout": 0.5822,
-        "precision_dropout": 0.6392,
-        "f1_dropout": 0.6093,
-        "macro_f1": 0.5553,
-        "pr_auc_dropout": 0.7113,
-        "roc_auc_dropout": 0.8012
+        "recall_dropout": 0.5869,
+        "precision_dropout": 0.641,
+        "f1_dropout": 0.6127,
+        "macro_f1": 0.5524,
+        "pr_auc_dropout": 0.7129,
+        "roc_auc_dropout": 0.8028
       },
-      "size_kb": 750.6
+      "size_kb": 753.8
     },
     {
       "file": "models/multi__sem1__LogReg.joblib",
@@ -195,5 +196,5 @@
       "size_kb": 6.7
     }
   ],
-  "duy_usage_example": "import joblib; b = joblib.load('models/binary__sem1__LogReg.joblib'); pipe = b['pipeline']; feat_names = b['feature_names_out']; X_tr_enc = pipe.named_steps['pre'].transform(X_tr)"
+  "duy_usage_example": "import joblib; from classification import add_domain_features; b = joblib.load('models/binary__sem1__LogReg.joblib'); pipe = b['pipeline']; X_in = add_domain_features(X_tr, b['stage']) if b['feature_set'] == 'engineered' else X_tr; X_enc = pipe.named_steps['pre'].transform(X_in) # SHAP: LinearExplainer cho LogReg, TreeExplainer cho XGBoost/RandomForest/LightGBM"
 }

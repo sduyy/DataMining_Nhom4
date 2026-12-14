@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+import sklearn
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
 from lightgbm import LGBMClassifier
@@ -1542,12 +1543,15 @@ def save_handoff_models() -> dict:
 
     manifest = {
         "n_models": len(manifest_entries),
+        "sklearn_version": sklearn.__version__,
         "max_reload_proba_diff": round(max_reload_diff, 8),
         "models": manifest_entries,
         "duy_usage_example": (
-            "import joblib; b = joblib.load('models/binary__sem1__LogReg.joblib'); "
-            "pipe = b['pipeline']; feat_names = b['feature_names_out']; "
-            "X_tr_enc = pipe.named_steps['pre'].transform(X_tr)"
+            "import joblib; from classification import add_domain_features; "
+            "b = joblib.load('models/binary__sem1__LogReg.joblib'); pipe = b['pipeline']; "
+            "X_in = add_domain_features(X_tr, b['stage']) if b['feature_set'] == 'engineered' else X_tr; "
+            "X_enc = pipe.named_steps['pre'].transform(X_in) "
+            "# SHAP: LinearExplainer cho LogReg, TreeExplainer cho XGBoost/RandomForest/LightGBM"
         ),
     }
     (MODEL_DIR / "model_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -1730,10 +1734,14 @@ def plot_all_classification(
     cm_ms1 = confusion_matrix(p_mul_s1["y_true"], p_mul_s1["y_pred_default"], labels=[0, 1, 2])
     cm_ms2 = confusion_matrix(p_mul_s2["y_true"], p_mul_s2["y_pred_default"], labels=[0, 1, 2])
 
-    _annotate_cm(axes[0, 0], cm_bs1, ["Không bỏ học", "Bỏ học"], f"2 lớp - Sau kỳ 1 (LogReg, ngưỡng cảnh báo {t_y_s1:.2f})")
-    _annotate_cm(axes[0, 1], cm_bs2, ["Không bỏ học", "Bỏ học"], "2 lớp - Sau kỳ 2 (XGBoost, ngưỡng mặc định 0.50)")
-    _annotate_cm(axes[1, 0], cm_ms1, ["Dropout", "Enrolled", "Graduate"], "3 lớp - Sau kỳ 1 (LogReg) — 52 Dropout nhầm sang Enrolled")
-    _annotate_cm(axes[1, 1], cm_ms2, ["Dropout", "Enrolled", "Graduate"], "3 lớp - Sau kỳ 2 (LogReg) — 51 Dropout nhầm sang Enrolled")
+    m_bs1 = frozen_configs["binary__sem1"]["model"]
+    m_bs2 = frozen_configs["binary__sem2"]["model"]
+    m_ms1 = frozen_configs["multi__sem1"]["model"]
+    m_ms2 = frozen_configs["multi__sem2"]["model"]
+    _annotate_cm(axes[0, 0], cm_bs1, ["Không bỏ học", "Bỏ học"], f"2 lớp - Sau kỳ 1 ({m_bs1}, ngưỡng cảnh báo {t_y_s1:.2f})")
+    _annotate_cm(axes[0, 1], cm_bs2, ["Không bỏ học", "Bỏ học"], f"2 lớp - Sau kỳ 2 ({m_bs2}, ngưỡng mặc định 0.50)")
+    _annotate_cm(axes[1, 0], cm_ms1, ["Dropout", "Enrolled", "Graduate"], f"3 lớp - Sau kỳ 1 ({m_ms1}) — {int(cm_ms1[0, 1])} Dropout nhầm sang Enrolled")
+    _annotate_cm(axes[1, 1], cm_ms2, ["Dropout", "Enrolled", "Graduate"], f"3 lớp - Sau kỳ 2 ({m_ms2}) — {int(cm_ms2[0, 1])} Dropout nhầm sang Enrolled")
 
     fig.suptitle("Ma trận nhầm lẫn trên tập Test (664 SV): So sánh 2 lớp vs 3 lớp ở kỳ 1 & kỳ 2", fontsize=12.5, fontweight="bold", y=1.01)
     fig.tight_layout()
@@ -1776,7 +1784,10 @@ def plot_all_classification(
         for b in bars:
             h = b.get_height()
             axes[1].text(b.get_x() + b.get_width() / 2, h + 1.5, f"{h:.1f}%", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
-    axes[1].axhline(32.1, ls="--", lw=1.1, color="#4a4e69", label="Nền bỏ học toàn trường (32.1%)")
+    test_base_pct = float(
+        pred_test_df[(pred_test_df["target"] == "binary") & (pred_test_df["stage_key"] == "sem1")]["y_true"].mean() * 100.0
+    )
+    axes[1].axhline(test_base_pct, ls="--", lw=1.1, color="#4a4e69", label=f"Nền bỏ học toàn trường ({test_base_pct:.1f}%)")
     axes[1].set_xticks(x_t)
     axes[1].set_xticklabels(x_labels)
     axes[1].set_ylim(0, 98)
@@ -1804,6 +1815,7 @@ def write_classification_findings(
     sum_2b: pd.DataFrame,
     manifest: dict,
     saved_charts: list[Path],
+    step1_df: pd.DataFrame | None = None,
     out_dir: Path = OUT_DIR,
 ) -> Path:
     """Xuất báo cáo tổng hợp classification_findings.txt (UTF-8) cho Hào & bàn giao cho Duy."""
@@ -1816,20 +1828,53 @@ def write_classification_findings(
     lines.append("- Mọi encoder/scaler chỉ fit trong từng fold của 5-fold CV trên TRAIN; KHÔNG dùng cluster_id làm feature.")
     lines.append("- Tập TEST (664 SV) khóa kín hoàn toàn ở Bước 1..3, chỉ đánh giá đúng 1 lần ở Bước 4.")
 
+    if step1_df is not None and not step1_df.empty:
+        lines.append("\n" + "=" * 84)
+        lines.append("1. KẾT QUẢ BƯỚC 1 - ĐỐI CHỨNG 5 MÔ HÌNH BASELINE (BAO GỒM DECISION TREE)")
+        lines.append("=" * 84)
+        s1_sum = (
+            step1_df.groupby(["target", "model"], as_index=False)[
+                ["cv_pr_auc_dropout_mean", "val_pr_auc_dropout", "val_recall_dropout", "val_macro_f1"]
+            ]
+            .mean()
+            .round(4)
+            .sort_values(["target", "val_pr_auc_dropout"], ascending=[True, False])
+        )
+        lines.append("[Trung bình 4 mốc thời gian trên TRAIN CV & VAL]:")
+        lines.append(s1_sum.to_string(index=False))
+        dt_bin = s1_sum[(s1_sum["target"] == "binary") & (s1_sum["model"] == "DecisionTree")]
+        top_bin = s1_sum[s1_sum["target"] == "binary"].iloc[0]
+        if not dt_bin.empty:
+            lines.append(
+                f"-> Lý do dừng DecisionTree ở Bước 1: PR-AUC trung bình trên VAL chỉ đạt "
+                f"{dt_bin.iloc[0]['val_pr_auc_dropout']:.4f} (kém nhất trong 5 mô hình; mô hình dẫn đầu {top_bin['model']} "
+                f"đạt {top_bin['val_pr_auc_dropout']:.4f}). Giữ DecisionTree làm mốc đối chứng cơ sở và tập trung Bước 2-3 cho 4 họ mô hình mạnh hơn."
+            )
+
     lines.append("\n" + "=" * 84)
-    lines.append("1. KẾT QUẢ BƯỚC 2 - THÍ NGHIỆM CẢI TIẾN (ABLATION TRÊN TRAIN CV & VAL)")
+    lines.append("2. KẾT QUẢ BƯỚC 2 - THÍ NGHIỆM CẢI TIẾN (ABLATION TRÊN TRAIN CV & VAL)")
     lines.append("=" * 84)
     lines.append("[2A] Xử lý mất cân bằng lớp (none vs class_weight vs smote_onehot):")
     lines.append(sum_2a.to_string(index=False))
-    lines.append("-> Quyết định 2A: Chọn `class_weight='balanced'` vì ở bài toán 2 lớp đẩy Recall trung bình từ 65.4% lên 73.0% "
-                 "(cao hơn SMOTE 68.8%), đạt Macro-F1 cao nhất ở bài toán 3 lớp (0.654), nhanh và không tạo mẫu giả.")
+    s2a_b = sum_2a[sum_2a["target"] == "binary"].set_index("imbalance_strategy")
+    s2a_m = sum_2a[sum_2a["target"] == "multi"].set_index("imbalance_strategy")
+    lines.append(
+        f"-> Quyết định 2A: Chọn `class_weight='balanced'` vì ở bài toán 2 lớp đẩy Recall trung bình từ "
+        f"{s2a_b.loc['none', 'mean_val_recall']*100:.1f}% lên {s2a_b.loc['class_weight', 'mean_val_recall']*100:.1f}% "
+        f"(cao hơn SMOTE {s2a_b.loc['smote_onehot', 'mean_val_recall']*100:.1f}%), đạt Macro-F1 cao nhất ở bài toán 3 lớp "
+        f"({s2a_m.loc['class_weight', 'mean_val_macro_f1']:.3f}), nhanh và không tạo mẫu giả."
+    )
     lines.append("\n[2B] Đặc trưng mới (raw vs engineered):")
     lines.append(sum_2b.to_string(index=False))
-    lines.append("-> Quyết định 2B: Giữ bộ gốc `raw` cho enroll_strict, enroll_full, sem1 (và 3 lớp); "
-                 "chỉ dùng `engineered` (có delta kỳ 1->kỳ 2) cho `binary/sem2` (tăng Recall +2.0 điểm % và PR-AUC +0.0027).")
+    s2b_sem2 = sum_2b[(sum_2b["target"] == "binary") & (sum_2b["stage_key"] == "sem2")].iloc[0]
+    lines.append(
+        f"-> Quyết định 2B: Giữ bộ gốc `raw` cho enroll_strict, enroll_full, sem1 (và 3 lớp); "
+        f"chỉ dùng `engineered` (có delta kỳ 1->kỳ 2) cho `binary/sem2` "
+        f"(thay đổi Recall {s2b_sem2['delta_val_recall']*100:+.1f} điểm % và PR-AUC {s2b_sem2['delta_val_pr_auc']:+.4f})."
+    )
 
     lines.append("\n" + "=" * 84)
-    lines.append("2. BƯỚC 4 - BẢNG KẾT QUẢ CHÍNH THỨC TRÊN TẬP TEST (ĐỐI CHIẾU VAL)")
+    lines.append("3. BƯỚC 4 - BẢNG KẾT QUẢ CHÍNH THỨC TRÊN TẬP TEST (ĐỐI CHIẾU VAL)")
     lines.append("=" * 84)
     fcols = [
         "target", "stage_key", "model", "feature_set", "val_pr_auc_dropout",
@@ -1839,7 +1884,7 @@ def write_classification_findings(
     lines.append(final_df[fcols].to_string(index=False))
 
     lines.append("\n" + "=" * 84)
-    lines.append("3. HIỆU NĂNG NGƯỠNG ĐÃ ĐÓNG BĂNG & HỆ THỐNG CẢNH BÁO 3 MỨC TRÊN TEST")
+    lines.append("4. HIỆU NĂNG NGƯỠNG ĐÃ ĐÓNG BĂNG & HỆ THỐNG CẢNH BÁO 3 MỨC TRÊN TEST")
     lines.append("=" * 84)
     lines.append("[Ngưỡng vận hành đã khóa từ Bước 3 trên VAL, áp thẳng lên TEST]:")
     lines.append(thresh_df.to_string(index=False))
@@ -1847,33 +1892,67 @@ def write_classification_findings(
     lines.append(tiers_df.to_string(index=False))
 
     lines.append("\n" + "=" * 84)
-    lines.append("4. SO SÁNH 2 LỚP VS 3 LỚP & PHÂN TÍCH NHIỄU LỚP 'ENROLLED' (TEST)")
+    lines.append("5. SO SÁNH 2 LỚP VS 3 LỚP & PHÂN TÍCH NHIỄU LỚP 'ENROLLED' (TEST)")
     lines.append("=" * 84)
     multi_cm = cm_df[cm_df["target"] == "multi"][
         ["stage_key", "model", "actual_Dropout__pred_Dropout", "actual_Dropout__pred_Enrolled", "actual_Dropout__pred_Graduate"]
     ]
     lines.append(multi_cm.to_string(index=False))
-    lines.append("-> Ở bài toán 3 lớp, ngay cả LogReg sau kỳ 1 và kỳ 2 vẫn nhầm 51-52/213 ca Dropout sang Enrolled (đang học), "
-                 "làm Recall Dropout bị kẹt ở 65.7%-69.0%. Khi chuyển sang bài toán 2 lớp với ngưỡng cảnh báo Vàng (0.36 ở sem1), "
-                 "hệ thống bắt đúng 183/213 ca Dropout (85.9%) trên TEST.")
+    m_cm_idx = multi_cm.set_index("stage_key")
+    m_res_idx = final_df[final_df["target"] == "multi"].set_index("stage_key")
+    b_res_idx = final_df[final_df["target"] == "binary"].set_index("stage_key")
+    b_th_s1 = thresh_df[(thresh_df["stage_key"] == "sem1") & (thresh_df["operating_point"] == "recall_85_target")].iloc[0]
+    t_s1 = tiers_df[tiers_df["stage_key"] == "sem1"].set_index("tier")
+    t_es = tiers_df[tiers_df["stage_key"] == "enroll_strict"].set_index("tier")
+    n_drop_test = int(t_s1["n_dropout"].sum())
+    s1_captured = int(t_s1.loc["Đỏ (Nguy cơ rất cao)", "n_dropout"] + t_s1.loc["Vàng (Cần theo dõi)", "n_dropout"])
+    s1_cap_pct = s1_captured / n_drop_test * 100.0 if n_drop_test else 0.0
+    lines.append(
+        f"-> Ở bài toán 3 lớp, tại sem1 ({m_cm_idx.loc['sem1', 'model']}) và sem2 ({m_cm_idx.loc['sem2', 'model']}) "
+        f"vẫn nhầm lần lượt {int(m_cm_idx.loc['sem1', 'actual_Dropout__pred_Enrolled'])} và "
+        f"{int(m_cm_idx.loc['sem2', 'actual_Dropout__pred_Enrolled'])}/{n_drop_test} ca Dropout sang Enrolled, "
+        f"làm Recall Dropout bị kẹt ở {m_res_idx.loc['sem1', 'test_recall_dropout']*100:.1f}%-{m_res_idx.loc['sem2', 'test_recall_dropout']*100:.1f}%. "
+        f"Khi chuyển sang bài toán 2 lớp với ngưỡng cảnh báo Vàng ({b_th_s1['frozen_threshold']:.2f} ở sem1), "
+        f"hệ thống bắt đúng {s1_captured}/{n_drop_test} ca Dropout ({s1_cap_pct:.1f}%) trên TEST."
+    )
 
     lines.append("\n" + "=" * 84)
-    lines.append("5. KẾT LUẬN MỐC CẢNH BÁO SỚM TỐI ƯU")
+    lines.append("6. KẾT LUẬN MỐC CẢNH BÁO SỚM TỐI ƯU")
     lines.append("=" * 84)
-    lines.append("- Lúc nhập học bản chặt (22 cột): Test PR-AUC = 0.6068 (chỉ lọc thô; cần theo dõi 63.9% SV để bắt 86.9% Dropout).")
-    lines.append("- Lúc nhập học bản đủ (24 cột): Test PR-AUC = 0.7059 (chênh +0.099 nhờ 2 biến tài chính; cần lưu ý rủi ro thời điểm ghi nhận).")
-    lines.append("- SAU KỲ 1 (30 cột, LogReg): Test PR-AUC nhảy vọt lên 0.8595 (+0.2527 so với nhập học chặt), ROC-AUC = 0.9049. "
-                 "Hệ thống 3 mức gom nhóm Đỏ (30.0% SV, Dropout 79.9%) + Vàng (13.6% SV, Dropout 26.7%) bắt đúng 85.9% Dropout, "
-                 "còn 56.5% SV nhóm Xanh chỉ có 8.0% bỏ học.")
-    lines.append("- SAU KỲ 2 (48 cột engineered, XGBoost): Test PR-AUC = 0.8829 (chỉ tăng thêm +0.0234 so với sem1) nhưng đã trễ cho can thiệp năm nhất.")
+    pr_es = float(b_res_idx.loc["enroll_strict", "test_pr_auc_dropout"])
+    pr_ef = float(b_res_idx.loc["enroll_full", "test_pr_auc_dropout"])
+    pr_s1 = float(b_res_idx.loc["sem1", "test_pr_auc_dropout"])
+    pr_s2 = float(b_res_idx.loc["sem2", "test_pr_auc_dropout"])
+    es_watch_pct = float(t_es.loc["Đỏ (Nguy cơ rất cao)", "pct_students"] + t_es.loc["Vàng (Cần theo dõi)", "pct_students"])
+    es_cap_pct = float(t_es.loc["Đỏ (Nguy cơ rất cao)", "capture_of_total_dropouts_pct"] + t_es.loc["Vàng (Cần theo dõi)", "capture_of_total_dropouts_pct"])
+    lines.append(
+        f"- Lúc nhập học bản chặt ({int(b_res_idx.loc['enroll_strict', 'n_features'])} cột, {b_res_idx.loc['enroll_strict', 'model']}): "
+        f"Test PR-AUC = {pr_es:.4f} (chỉ lọc thô; cần theo dõi {es_watch_pct:.1f}% SV để bắt {es_cap_pct:.1f}% Dropout)."
+    )
+    lines.append(
+        f"- Lúc nhập học bản đủ ({int(b_res_idx.loc['enroll_full', 'n_features'])} cột, {b_res_idx.loc['enroll_full', 'model']}): "
+        f"Test PR-AUC = {pr_ef:.4f} (chênh {pr_ef - pr_es:+.4f} nhờ 2 biến tài chính; cần lưu ý rủi ro thời điểm ghi nhận)."
+    )
+    lines.append(
+        f"- SAU KỲ 1 ({int(b_res_idx.loc['sem1', 'n_features'])} cột, {b_res_idx.loc['sem1', 'model']}): "
+        f"Test PR-AUC nhảy vọt lên {pr_s1:.4f} ({pr_s1 - pr_es:+.4f} so với nhập học chặt), ROC-AUC = {float(b_res_idx.loc['sem1', 'test_roc_auc_dropout']):.4f}. "
+        f"Hệ thống 3 mức gom nhóm Đỏ ({t_s1.loc['Đỏ (Nguy cơ rất cao)', 'pct_students']:.1f}% SV, Dropout {t_s1.loc['Đỏ (Nguy cơ rất cao)', 'actual_dropout_pct']:.1f}%) "
+        f"+ Vàng ({t_s1.loc['Vàng (Cần theo dõi)', 'pct_students']:.1f}% SV, Dropout {t_s1.loc['Vàng (Cần theo dõi)', 'actual_dropout_pct']:.1f}%) "
+        f"bắt đúng {s1_cap_pct:.1f}% Dropout, còn {t_s1.loc['Xanh (An toàn)', 'pct_students']:.1f}% SV nhóm Xanh chỉ có {t_s1.loc['Xanh (An toàn)', 'actual_dropout_pct']:.1f}% bỏ học."
+    )
+    lines.append(
+        f"- SAU KỲ 2 ({int(b_res_idx.loc['sem2', 'n_features'])} cột {b_res_idx.loc['sem2', 'feature_set']}, {b_res_idx.loc['sem2', 'model']}): "
+        f"Test PR-AUC = {pr_s2:.4f} (chỉ tăng thêm {pr_s2 - pr_s1:+.4f} so với sem1) nhưng đã trễ cho can thiệp năm nhất."
+    )
     lines.append("=> KẾT LUẬN: Mốc SAU KỲ 1 là thời điểm vàng tối ưu nhất cho hệ thống cảnh báo sớm.")
 
     lines.append("\n" + "=" * 84)
-    lines.append("6. GÓI BÀN GIAO CHO NGƯỜI 5 (DUY - XAI SHAP & PHÂN TÍCH LỖI)")
+    lines.append("7. GÓI BÀN GIAO CHO NGƯỜI 5 (DUY - XAI SHAP & PHÂN TÍCH LỖI)")
     lines.append("=" * 84)
-    lines.append(f"- Đã lưu {manifest['n_models']} file mô hình (.joblib) tại models/ và models/model_manifest.json:")
+    lines.append(f"- Đã lưu {manifest['n_models']} file mô hình (.joblib, sklearn={manifest.get('sklearn_version')}) tại models/ và models/model_manifest.json:")
     for m in manifest["models"]:
-        lines.append(f"   * {m['file']} (in={m['n_features_in']}, out={m['n_features_out']}, Test PR-AUC={m['test_metrics']['pr_auc_dropout']:.4f})")
+        lines.append(f"   * {m['file']} (in={m['n_features_in']}, out={m['n_features_out']}, feature_set={m['feature_set']}, Test PR-AUC={m['test_metrics']['pr_auc_dropout']:.4f})")
+    lines.append("- Lưu ý XAI cho Duy: với model có feature_set='engineered' (binary/sem2), nhớ gọi `classification.add_domain_features(X, 'sem2')` trước khi predict/transform; dùng `shap.LinearExplainer` cho LogReg và `shap.TreeExplainer` cho XGBoost/RandomForest/LightGBM.")
     lines.append("- Dự đoán từng sinh viên để phân tích lỗi & ghép với student_clusters.csv:")
     lines.append("   * reports/classification/tables/step4_predictions_test.csv (664 SV x 8 cấu hình)")
     lines.append("   * reports/classification/tables/step4_predictions_val.csv (664 SV x 8 cấu hình)")
@@ -1910,10 +1989,12 @@ def run_step5_deliverables() -> None:
     pred_test_df = pd.read_csv(TAB_DIR / "step4_predictions_test.csv")
     sum_2a = pd.read_csv(TAB_DIR / "step2a_imbalance_summary.csv")
     sum_2b = pd.read_csv(TAB_DIR / "step2b_feature_engineering_summary.csv")
+    step1_path = TAB_DIR / "step1_baseline_results.csv"
+    step1_df = pd.read_csv(step1_path) if step1_path.exists() else None
 
     saved_charts = plot_all_classification(final_df, tiers_df, pred_test_df, sum_2a, sum_2b, frozen_configs, out_dir=OUT_DIR)
     findings_path = write_classification_findings(
-        final_df, thresh_df, tiers_df, cm_df, sum_2a, sum_2b, manifest, saved_charts, out_dir=OUT_DIR
+        final_df, thresh_df, tiers_df, cm_df, sum_2a, sum_2b, manifest, saved_charts, step1_df=step1_df, out_dir=OUT_DIR
     )
 
     print(f"[Bước 5] Đã vẽ {len(saved_charts)} biểu đồ PNG tại {OUT_DIR}: {[p.name for p in saved_charts]}")

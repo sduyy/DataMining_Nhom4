@@ -16,8 +16,13 @@ src/preprocess.py                 MODULE DÙNG CHUNG (import ở mọi phần)
 src/make_splits.py                tạo dữ liệu sạch + chia tập + kiểm tra
 src/eda.py                        script EDA
 src/clustering.py                 script phân cụm K-Prototypes + đối chứng K-Means / Hierarchical-Gower
+src/association_rules.py          script khai phá luật kết hợp FP-Growth / Apriori (toàn cục + 3 cụm rủi ro cao)
+src/classification.py             script phân lớp cảnh báo sớm 5 bước (baseline, ablation, tuning, test, xuất model)
+models/                           8 mô hình tốt nhất (.joblib) + model_manifest.json (Người 4 bàn giao)
 reports/eda/                      hình 01..07, tables/*.csv, eda_findings.txt
 reports/clustering/               hình 01..06, tables/*.csv, clustering_findings.txt
+reports/association_rules/        hình 01..04, tables/*.csv, binning_spec.json, association_findings.txt
+reports/classification/           hình 01..05, tables/*.csv, classification_findings.txt
 ```
 
 ## Chạy lại pipeline
@@ -27,6 +32,8 @@ python src/download_data.py       # tải bản UCI 37 cột về data/raw/data.
 python src/make_splits.py         # tạo dữ liệu sạch + chia tập + kiểm tra rò rỉ
 python src/eda.py                 # chạy EDA, xuất bảng, hình và eda_findings.txt
 python src/clustering.py          # phân cụm K=6 (fit trên train), xuất student_clusters.csv & reports/clustering/
+python src/association_rules.py   # luật kết hợp (fit binning & luật trên train, kiểm chứng val)
+python src/classification.py      # phân lớp 5 bước (hỗ trợ --step 1..5|all), xuất models/ & reports/classification/
 ```
 
 ## Cách dùng cho từng người
@@ -36,20 +43,26 @@ from preprocess import *
 ```
 **Dũng (phân cụm - đã hoàn thiện)** - `src/clustering.py` dùng `load_clean()`; biến số = `NUMERIC_COLS + ORDINAL_COLS` (loại 3 biến vĩ mô), biến danh mục = `NOMINAL_COLS + BINARY_COLS` (loại 3 biến gần hằng số, thêm `no_cu_record`). Xuất `data/processed/student_clusters.csv` (`student_id`, `cluster_id`, `persona_name`, ...).
 
-**Huy (luật kết hợp)** - dùng `load_clean()` join với `data/processed/student_clusters.csv` theo `student_id` (chỉ chọn các cột `["student_id", "split", "cluster_id", "persona_name", "no_cu_record"]` để tránh trùng `target`/`target_binary`); tự binning trên `train`, tìm luật toàn cục và chạy riêng trên 3 cụm rủi ro cao (`cluster_id` = 0, 1, 2), kiểm chứng lại trên `val`.
+**Huy (luật kết hợp - đã hoàn thiện)** - `src/association_rules.py` join `load_clean()` với `student_clusters.csv` theo `student_id`, fit ngưỡng binning chỉ trên `train`, khai phá luật toàn cục (`full` & `early`), đối chứng FP-Growth vs Apriori, khai phá riêng 3 cụm rủi ro cao (`cluster_id` = 0, 1, 2) + giải mã nhóm rủi ro ẩn và kiểm chứng trên `val`.
 
-**Hào (phân lớp)**
+**Hào (phân lớp - đã hoàn thiện)** - `src/classification.py` chạy 5 bước: đối chứng 5 mô hình (`LogReg`, `DecisionTree`, `RandomForest`, `XGBoost`, `LightGBM`), ablation mất cân bằng (`none`/`class_weight`/`smote_onehot`) & đặc trưng mới, tinh chỉnh 5-fold CV + ngưỡng 3 mức Đỏ/Vàng/Xanh trên `val`, đánh giá 1 lần trên `test` và đóng gói 8 model vào `models/`.
+
+**Duy (XAI & Phân tích lỗi)**
 ```python
-Xtr, ytr = load_split("sem1", "train", target="binary")     # hoặc target="multi"
-Xva, yva = load_split("sem1", "val",   target="binary")
-pre = build_preprocessor("sem1", encoding="tree")           # 'onehot' cho model tuyến tính
-# CV chỉ trên train: cv = get_cv(5); class_weight: class_weight_dict(ytr)
-# SMOTE: dùng imblearn.pipeline.Pipeline([("pre", pre), ("smote", SMOTE(random_state=SEED)), ("clf", clf)])
-#        để SMOTE chỉ chạy trong từng fold
-# Lưu ý: KHÔNG dùng `cluster_id` làm feature (vì cụm dùng đặc trưng `sem2` và fit trên toàn train)
-```
+import sys; sys.path.insert(0, "src")
+import joblib
+import preprocess as P
+from classification import add_domain_features
 
-**Duy (XAI)** - dùng cùng `build_preprocessor`/`load_split`; lấy tên feature sau xử lý bằng `pre.get_feature_names_out()`.
+b = joblib.load("models/binary__sem1__LogReg.joblib")      # xem danh sách đầy đủ trong models/model_manifest.json
+pipe = b["pipeline"]
+X_te, y_te = P.load_split(b["stage"], "test", target=b["target"], strict=b["strict"])
+if b["feature_set"] == "engineered":                        # bắt buộc cho binary__sem2__XGBoost.joblib (48 cột)
+    X_te = add_domain_features(X_te, b["stage"])
+X_te_enc = pipe.named_steps["pre"].transform(X_te)          # tên cột: b["feature_names_out"]
+# SHAP: dùng LinearExplainer cho LogReg, TreeExplainer cho XGBoost / RandomForest / LightGBM.
+# Error Analysis: dùng reports/classification/tables/step4_predictions_{val,test}.csv ghép với student_clusters.csv.
+```
 
 ## QUY TẮC BẮT BUỘC (chống rò rỉ)
 1. Val để chọn model/tham số; **Test chỉ chạy 1 lần cuối**. Không tính bất kỳ thống kê nào (scaler, encoder, SMOTE, binning, K-Prototypes) bằng val/test.
