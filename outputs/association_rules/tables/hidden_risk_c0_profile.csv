@@ -1,0 +1,11 @@
+﻿metric,hidden_c0_train,safe_rest_train,hidden_c0_val,safe_rest_val
+n_students,23.0,2372.0,2.0,511.0
+dropout_rate_pct,91.3,18.4,100.0,20.0
+pct_sem2_approval=0pct,95.7,0.5,100.0,1.8
+pct_sem1_approval!=0pct,95.7,99.9,100.0,100.0
+pct_tuition=UpToDate,69.6,93.0,100.0,91.2
+pct_tuition=Late,30.4,7.0,0.0,8.8
+pct_scholarship=No,82.6,70.5,100.0,70.5
+pct_age=<=19,60.9,48.7,50.0,48.7
+pct_gender=female,69.6,69.4,50.0,74.0
+pct_debtor=Yes,13.0,8.6,0.0,10.0

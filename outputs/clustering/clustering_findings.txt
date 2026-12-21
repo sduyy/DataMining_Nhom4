@@ -1,0 +1,126 @@
+============================================================================
+0. TIỀN XỬ LÝ PHÂN CỤM (CHỈ FIT TRÊN TRAIN, SÀNG LỌC NHIỄU & LOG1P ĐỐI XỨNG)
+============================================================================
+- Tổng mẫu: 4424 (train=3096, val=664, test=664)
+- Đặc trưng dùng: 16 số/thứ tự + 15 danh mục/nhị phân (loại vĩ mô ['unemployment_rate', 'inflation_rate', 'gdp'] & hằng số ['nationality', 'special_needs', 'international']).
+- Thiếu ẩn (no_cu_record=1): 180 SV (train=123), 100% Animation.
+- Cột log1p đối xứng: ['age_at_enrollment', 'cu1_credited', 'cu1_enrolled', 'cu1_without_eval', 'cu2_credited', 'cu2_enrolled', 'cu2_without_eval']
+- Cảnh báo: cụm dùng đặc trưng `sem2` -> KHÔNG join vào bài toán `enroll`/`sem1`.
+
+============================================================================
+1. CHỌN SỐ CỤM & ĐỐI CHỨNG THUẬT TOÁN (TRAIN, n=3096)
+============================================================================
+                       method  K  objective_cost  silhouette_native  silhouette_gower  silhouette_euclidean  min_cluster_size  max_cluster_size  dropout_spread_pp
+                 K-Prototypes  2        56924.62             0.2890            0.1968                0.3562               589              2507               63.0
+            K-Means (numeric)  2        38380.79             0.3583            0.1957                0.3583               585              2511               62.6
+Hierarchical-Gower (complete)  2             NaN             0.0996            0.0996                   NaN              1211              1885               36.2
+ Hierarchical-Gower (average)  2             NaN             0.3277            0.3277                   NaN                 1              3095               67.9
+                 K-Prototypes  3        48692.54             0.3127            0.2022                0.3881               256              2286               62.6
+            K-Means (numeric)  3        30375.40             0.3887            0.1995                0.3887               257              2279               62.8
+Hierarchical-Gower (complete)  3             NaN             0.1032            0.1032                   NaN               170              1715               36.5
+ Hierarchical-Gower (average)  3             NaN             0.2734            0.2734                   NaN                 1              3087               87.5
+                 K-Prototypes  4        44249.34             0.2928            0.2012                0.3724               123              2201               73.3
+            K-Means (numeric)  4        26273.09             0.3744            0.1990                0.3744               123              2207               73.7
+Hierarchical-Gower (complete)  4             NaN             0.1082            0.1082                   NaN               170              1715               42.2
+ Hierarchical-Gower (average)  4             NaN             0.2093            0.2093                   NaN                 1              3086               87.5
+                 K-Prototypes  5        41578.19             0.1900            0.1490                0.2468               123              1642               81.6
+            K-Means (numeric)  5        23610.63             0.3745            0.1560                0.3745               123              2099               76.1
+Hierarchical-Gower (complete)  5             NaN             0.1123            0.1123                   NaN                52              1663               43.1
+ Hierarchical-Gower (average)  5             NaN             0.1696            0.1696                   NaN                 1              3067               87.5
+                 K-Prototypes  6        39173.97             0.1432            0.0879                0.1951               123              1285               76.6
+            K-Means (numeric)  6        21467.82             0.2243            0.0430                0.2243               123              1649               78.8
+Hierarchical-Gower (complete)  6             NaN             0.1091            0.1091                   NaN                52              1663               46.4
+ Hierarchical-Gower (average)  6             NaN             0.1753            0.1753                   NaN                 1              2944               87.5
+                 K-Prototypes  7        37351.93             0.1414            0.0423                0.2074               123               980               82.3
+            K-Means (numeric)  7        19597.94             0.2207            0.0365                0.2207               123              1004               81.6
+Hierarchical-Gower (complete)  7             NaN             0.1026            0.1026                   NaN                52              1663               54.4
+ Hierarchical-Gower (average)  7             NaN             0.1689            0.1689                   NaN                 1              2844               87.5
+                 K-Prototypes  8        35780.29             0.1429            0.0491                0.2124               123               839               83.9
+            K-Means (numeric)  8        18528.23             0.2242            0.0429                0.2242               123               874               83.1
+Hierarchical-Gower (complete)  8             NaN             0.1134            0.1134                   NaN                52              1439               59.1
+ Hierarchical-Gower (average)  8             NaN             0.1661            0.1661                   NaN                 1              2844              100.0
+
+============================================================================
+2. ĐỘ ỔN ĐỊNH & TƯƠNG ĐỒNG Ở K=6 (TRAIN)
+============================================================================
+                                              pair  ARI_train  NMI_train
+  K-Prototypes (seed=42) vs K-Prototypes (seed=99)     0.9541     0.9349
+                 K-Prototypes vs K-Means (numeric)     0.4454     0.6980
+     K-Prototypes vs Hierarchical-Gower (complete)     0.2997     0.3712
+K-Means (numeric) vs Hierarchical-Gower (complete)     0.2689     0.3665
+
+[Kiểm tra thiếu ẩn] Tách sạch 100% trên toàn bộ 4424 SV: True
+[Lưu ý XAI/Luật kết hợp] 23 SV train thuộc cụm an toàn (K-Prototypes) nhưng rơi vào C0 (K-Means), Dropout = 91.3%.
+
+============================================================================
+3. ĐỘ ỔN ĐỊNH PHÂN BỔ CỤM (TRAIN/VAL/TEST) & DROPOUT (TRAIN/VAL)
+============================================================================
+Tỷ lệ kích thước cụm (%) trên từng tập (không dùng target):
+split                                                    train   val  test
+cluster_id persona_name                                                   
+0          Khủng hoảng học lực & tài chính sớm            14.0  14.3  13.7
+1          Bỏ thi / vắng đánh giá nhiều môn                4.7   3.2   4.2
+2          Animation thiếu dữ liệu môn học (enrolled=0)    4.0   5.3   3.3
+3          Chuyển ngành / miễn giảm tín chỉ                7.8   8.1   7.1
+4          Đầu vào cao & ổn định (chủ yếu tại chỗ)        28.0  28.0  31.9
+5          Sinh viên trẻ xa nhà ổn định                   41.5  41.1  39.8
+
+Tỷ lệ Dropout (%) trên train vs val (giữ kín nhãn test theo Quy tắc 1):
+split                                                    train   val
+cluster_id persona_name                                             
+0          Khủng hoảng học lực & tài chính sớm            93.3  92.6
+1          Bỏ thi / vắng đánh giá nhiều môn               53.8  47.6
+2          Animation thiếu dữ liệu môn học (enrolled=0)   45.5  31.4
+3          Chuyển ngành / miễn giảm tín chỉ               26.9  31.5
+4          Đầu vào cao & ổn định (chủ yếu tại chỗ)        20.4  21.5
+5          Sinh viên trẻ xa nhà ổn định                   16.7  17.2
+
+============================================================================
+4. HỒ SƠ 6 CHÂN DUNG (TRAIN)
+============================================================================
+ cluster_id                                 persona_name  n_train  pct_train  dropout_pct_train  age_at_enrollment_mean  admission_grade_mean  cu1_credited_mean  cu1_approved_mean  cu1_grade_mean  cu1_without_eval_mean  cu2_approved_mean  tuition_up_to_date_pct  debtor_pct  scholarship_holder_pct  daytime_attendance_pct
+          0          Khủng hoảng học lực & tài chính sớm      433       14.0               93.3                   27.94                123.28               0.03               0.43            2.27                   0.06               0.06                    67.2        20.6                     6.0                    80.6
+          1             Bỏ thi / vắng đánh giá nhiều môn      145        4.7               53.8                   26.53                126.88               0.32               2.93            9.67                   1.57               2.79                    74.5        16.6                     9.7                    86.9
+          2 Animation thiếu dữ liệu môn học (enrolled=0)      123        4.0               45.5                   19.99                136.17               0.00               0.00            0.00                   0.00               0.00                    86.2        13.0                    26.8                   100.0
+          3             Chuyển ngành / miễn giảm tín chỉ      242        7.8               26.9                   29.60                128.42               7.84              10.79           12.63                   0.30               9.22                    89.7        14.0                    11.2                    69.0
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ)      868       28.0               20.4                   24.47                136.63               0.25               5.16           12.99                   0.05               4.97                    91.1         9.9                    28.8                    84.7
+          5                 Sinh viên trẻ xa nhà ổn định     1285       41.5               16.7                   19.73                120.62               0.05               5.36           12.63                   0.05               5.29                    94.6         6.8                    33.2                    96.9
+
+Phân tách điểm bằng 0 (thiếu/chưa qua môn) vs trung bình khi grade > 0 (TRAIN):
+ cluster_id  cu1_grade_mean  cu1_grade0_pct  cu1_grade_pos_mean  cu2_grade_mean  cu2_grade0_pct  cu2_grade_pos_mean
+          0            2.27            80.4               11.56            0.48            95.6               10.97
+          1            9.67            21.4               12.31            9.34            23.4               12.20
+          2            0.00           100.0                 NaN            0.00           100.0                 NaN
+          3           12.63             0.0               12.63           12.65             0.0               12.65
+          4           12.99             0.1               13.01           12.87             1.3               13.04
+          5           12.63             0.2               12.65           12.40             1.8               12.63
+
+Top danh mục đặc trưng:
+ cluster_id                                 persona_name          feature                                                                                     top3_categories_train
+          0          Khủng hoảng học lực & tài chính sớm           course                          Management (evening) (12.5%); Management (11.3%); Informatics Engineering (8.1%)
+          0          Khủng hoảng học lực & tài chính sớm application_mode Over 23 years old (44.8%); 2nd phase - general contingent (17.1%); 1st phase - general contingent (14.3%)
+          0          Khủng hoảng học lực & tài chính sớm   marital_status                                                          single (78.8%); married (15.5%); divorced (4.4%)
+          1             Bỏ thi / vắng đánh giá nhiều môn           course                                         Veterinary Nursing (16.6%); Nursing (15.2%); Equinculture (12.4%)
+          1             Bỏ thi / vắng đánh giá nhiều môn application_mode               Over 23 years old (28.3%); 1st phase - general contingent (26.2%); Change of course (15.9%)
+          1             Bỏ thi / vắng đánh giá nhiều môn   marital_status                                                       single (78.6%); married (15.9%); facto union (2.8%)
+          2 Animation thiếu dữ liệu môn học (enrolled=0)           course                                                                    Animation & Multimedia Design (100.0%)
+          2 Animation thiếu dữ liệu môn học (enrolled=0) application_mode   1st phase - general contingent (66.7%); 2nd phase - general contingent (13.8%); Change of course (6.5%)
+          2 Animation thiếu dữ liệu môn học (enrolled=0)   marital_status                                                                            single (99.2%); married (0.8%)
+          3             Chuyển ngành / miễn giảm tín chỉ           course                          Social Service (evening) (18.2%); Agronomy (12.8%); Management (evening) (12.8%)
+          3             Chuyển ngành / miễn giảm tín chỉ application_mode               Change of course (33.5%); Over 23 years old (12.0%); 1st phase - general contingent (10.7%)
+          3             Chuyển ngành / miễn giảm tín chỉ   marital_status                                                          single (74.4%); married (20.2%); divorced (5.0%)
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ)           course                                  Nursing (16.4%); Veterinary Nursing (10.3%); Management (evening) (9.9%)
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ) application_mode 1st phase - general contingent (35.6%); Over 23 years old (26.4%); 2nd phase - general contingent (12.4%)
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ)   marital_status                                                          single (82.3%); married (13.2%); divorced (3.6%)
+          5                 Sinh viên trẻ xa nhà ổn định           course                                Nursing (24.5%); Journalism & Communication (10.8%); Social Service (9.2%)
+          5                 Sinh viên trẻ xa nhà ổn định application_mode  1st phase - general contingent (54.1%); 2nd phase - general contingent (29.0%); Over 23 years old (4.0%)
+          5                 Sinh viên trẻ xa nhà ổn định   marital_status                                                           single (98.1%); married (1.3%); divorced (0.3%)
+
+============================================================================
+5. BÀN GIAO CHO NGƯỜI 3, 4 & 5
+============================================================================
+[OK] Đã lưu D:\a new mah file\hok\tap lam hacker\Projects\DataMining_Nhom4\data\processed\student_clusters.csv (4424 SV). Cụm rủi ro cao (> 32.1%):
+   * cluster_id=0 (Khủng hoảng học lực & tài chính sớm): Dropout=93.3% (n_train=433)
+   * cluster_id=1 (Bỏ thi / vắng đánh giá nhiều môn): Dropout=53.8% (n_train=145)
+   * cluster_id=2 (Animation thiếu dữ liệu môn học (enrolled=0)): Dropout=45.5% (n_train=123)
+-> Lưu ý: Người 4 KHÔNG đưa `cluster_id` làm feature cho CV 5-fold trên train (vì cụm fit trên toàn train & xếp theo y_train); chỉ dùng cho Người 3 & Người 5 ở mốc `sem2`.

@@ -1,0 +1,161 @@
+{
+  "binary__enroll_strict": {
+    "target": "binary",
+    "stage_key": "enroll_strict",
+    "stage": "enroll",
+    "strict": true,
+    "feature_set": "raw",
+    "model": "XGBoost",
+    "encoding": "tree",
+    "best_params": {
+      "n_estimators": 400,
+      "learning_rate": 0.03,
+      "max_depth": 4,
+      "min_child_weight": 2,
+      "subsample": 0.8,
+      "colsample_bytree": 0.75,
+      "reg_lambda": 2.0
+    },
+    "cv_pr_auc_dropout_mean": 0.6237,
+    "val_pr_auc_dropout": 0.6559,
+    "thresholds": {
+      "t_f2": 0.22,
+      "t_yellow": 0.3,
+      "t_red": 0.75
+    }
+  },
+  "binary__enroll_full": {
+    "target": "binary",
+    "stage_key": "enroll_full",
+    "stage": "enroll",
+    "strict": false,
+    "feature_set": "raw",
+    "model": "RandomForest",
+    "encoding": "tree",
+    "best_params": {
+      "n_estimators": 400,
+      "max_depth": 12,
+      "min_samples_leaf": 3,
+      "max_features": "sqrt"
+    },
+    "cv_pr_auc_dropout_mean": 0.7362,
+    "val_pr_auc_dropout": 0.7408,
+    "thresholds": {
+      "t_f2": 0.24,
+      "t_yellow": 0.3,
+      "t_red": 0.61
+    }
+  },
+  "binary__sem1": {
+    "target": "binary",
+    "stage_key": "sem1",
+    "stage": "sem1",
+    "strict": false,
+    "feature_set": "raw",
+    "model": "LogReg",
+    "encoding": "onehot",
+    "best_params": {
+      "C": 0.3
+    },
+    "cv_pr_auc_dropout_mean": 0.8579,
+    "val_pr_auc_dropout": 0.8512,
+    "thresholds": {
+      "t_f2": 0.39,
+      "t_yellow": 0.36,
+      "t_red": 0.59
+    }
+  },
+  "binary__sem2": {
+    "target": "binary",
+    "stage_key": "sem2",
+    "stage": "sem2",
+    "strict": false,
+    "feature_set": "engineered",
+    "model": "XGBoost",
+    "encoding": "tree",
+    "best_params": {
+      "n_estimators": 400,
+      "learning_rate": 0.02,
+      "max_depth": 5,
+      "min_child_weight": 3,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 1.5
+    },
+    "cv_pr_auc_dropout_mean": 0.8868,
+    "val_pr_auc_dropout": 0.8898,
+    "thresholds": {
+      "t_f2": 0.31,
+      "t_yellow": 0.44,
+      "t_red": 0.56
+    }
+  },
+  "multi__enroll_strict": {
+    "target": "multi",
+    "stage_key": "enroll_strict",
+    "stage": "enroll",
+    "strict": true,
+    "feature_set": "raw",
+    "model": "LightGBM",
+    "encoding": "tree",
+    "best_params": {
+      "n_estimators": 400,
+      "learning_rate": 0.02,
+      "num_leaves": 15,
+      "min_child_samples": 30,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 3.0
+    },
+    "cv_pr_auc_dropout_mean": 0.6147,
+    "val_pr_auc_dropout": 0.6581
+  },
+  "multi__enroll_full": {
+    "target": "multi",
+    "stage_key": "enroll_full",
+    "stage": "enroll",
+    "strict": false,
+    "feature_set": "raw",
+    "model": "XGBoost",
+    "encoding": "tree",
+    "best_params": {
+      "n_estimators": 400,
+      "learning_rate": 0.02,
+      "max_depth": 5,
+      "min_child_weight": 3,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 1.5
+    },
+    "cv_pr_auc_dropout_mean": 0.7426,
+    "val_pr_auc_dropout": 0.7432
+  },
+  "multi__sem1": {
+    "target": "multi",
+    "stage_key": "sem1",
+    "stage": "sem1",
+    "strict": false,
+    "feature_set": "raw",
+    "model": "LogReg",
+    "encoding": "onehot",
+    "best_params": {
+      "C": 0.3
+    },
+    "cv_pr_auc_dropout_mean": 0.8586,
+    "val_pr_auc_dropout": 0.8539
+  },
+  "multi__sem2": {
+    "target": "multi",
+    "stage_key": "sem2",
+    "stage": "sem2",
+    "strict": false,
+    "feature_set": "raw",
+    "model": "LogReg",
+    "encoding": "onehot",
+    "best_params": {
+      "C": 0.1
+    },
+    "cv_pr_auc_dropout_mean": 0.8797,
+    "val_pr_auc_dropout": 0.8884
+  }
+}

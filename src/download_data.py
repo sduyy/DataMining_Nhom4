@@ -1,10 +1,4 @@
-"""
-download_data.py - Tải dữ liệu gốc (UCI Student Dropout & Academic Success, 4424 x 37) về data/raw/data.csv.
-
-Cách chạy:
-  python src/download_data.py            # chỉ tải nếu chưa có file
-  python src/download_data.py --force    # tải lại và ghi đè file cũ
-"""
+"""Tải dữ liệu gốc UCI (4424 x 37) về data/raw/data.csv."""
 from __future__ import annotations
 
 import argparse
@@ -36,24 +30,16 @@ def _validate_raw(df: pd.DataFrame) -> None:
 
 
 def download_data(force: bool = False, path: Path = RAW_PATH, verbose: bool = True) -> Path:
-    """
-    Tự động tải dữ liệu gốc UCI (4424 x 37: 36 thuộc tính + 1 target) về data/raw/data.csv.
-    Thử lần lượt (nguồn nào được thì dùng):
-      1. UCI zip trực tiếp (chính thức).
-      2. Gói `ucimlrepo` (pip install ucimlrepo).
-    File tải về được kiểm tra (4424 x 37, đủ 3 nhãn) trước khi lưu.
-    Có file rồi thì bỏ qua (trừ khi force=True).
-    """
+    """Tải dữ liệu gốc UCI (thử zip trực tiếp trước, fallback sang ucimlrepo)."""
     path = Path(path)
-    say = print if verbose else (lambda *a, **k: None)
-
     if path.exists() and not force:
-        say(f"[download] File đã tồn tại: {path} (dùng --force để tải lại).")
+        if verbose:
+            print(f"[download] File đã tồn tại: {path}")
         return path
 
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    def from_zip():
+    def from_zip() -> pd.DataFrame:
         req = urllib.request.Request(UCI_ZIP_URL, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=60) as resp:
             raw = resp.read()
@@ -62,22 +48,21 @@ def download_data(force: bool = False, path: Path = RAW_PATH, verbose: bool = Tr
             with z.open(name) as f:
                 return pd.read_csv(f, sep=None, engine="python", encoding="utf-8-sig")
 
-    def from_ucimlrepo():
+    def from_ucimlrepo() -> pd.DataFrame:
         from ucimlrepo import fetch_ucirepo
         return fetch_ucirepo(id=UCI_ID).data.original
 
     errors = []
-    for name, fn in [("UCI zip", from_zip), ("ucimlrepo", from_ucimlrepo)]:
+    for name, fn in (("UCI zip", from_zip), ("ucimlrepo", from_ucimlrepo)):
         try:
-            say(f"[download] Thử nguồn: {name} ...")
             df = fn()
             _validate_raw(df)
             df.to_csv(path, index=False, encoding="utf-8")
-            say(f"[download] OK từ '{name}' -> {path}")
+            if verbose:
+                print(f"[download] OK ({name}) -> {path}")
             return path
-        except Exception as e:  # noqa: BLE001 - thử nguồn kế tiếp
+        except Exception as e:
             errors.append(f"{name}: {type(e).__name__}: {e}")
-            say(f"[download]   Thất bại ({type(e).__name__}).")
 
     raise RuntimeError(
         "Không tải được dữ liệu từ nguồn nào:\n  "
@@ -89,7 +74,7 @@ def download_data(force: bool = False, path: Path = RAW_PATH, verbose: bool = Tr
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tải dữ liệu raw UCI (37 cột) về data/raw/data.csv.")
     parser.add_argument("-f", "--force", action="store_true", help="Tải lại và ghi đè nếu file đã tồn tại.")
-    parser.add_argument("-o", "--output", type=Path, default=RAW_PATH, help=f"Đường dẫn lưu file (mặc định: {RAW_PATH}).")
+    parser.add_argument("-o", "--output", type=Path, default=RAW_PATH, help="Đường dẫn lưu file.")
     args = parser.parse_args()
     download_data(force=args.force, path=args.output, verbose=True)
 

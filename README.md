@@ -41,7 +41,7 @@ DataMining_Nhom4/
 │   ├── association_rules.py          khai phá luật kết hợp (Phần 3)
 │   ├── classification.py             phân lớp & cảnh báo sớm 5 bước (Phần 4)
 │   └── xai_error_analysis.py         SHAP, Permutation Importance & phân tích lỗi (Phần 5)
-└── reports/
+└── outputs/
     ├── eda/                          biểu đồ 01..07, tables/*.csv, eda_findings.txt
     ├── clustering/                   biểu đồ 01..06, tables/*.csv, clustering_findings.txt
     ├── association_rules/            biểu đồ 01..04, tables/*.csv, binning_spec.json, association_findings.txt

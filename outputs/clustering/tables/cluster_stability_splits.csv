@@ -1,0 +1,19 @@
+﻿split,cluster_id,persona_name,n,pct_of_split,dropout_pct
+test,0,Khủng hoảng học lực & tài chính sớm,91,13.7,
+test,1,Bỏ thi / vắng đánh giá nhiều môn,28,4.2,
+test,2,Animation thiếu dữ liệu môn học (enrolled=0),22,3.3,
+test,3,Chuyển ngành / miễn giảm tín chỉ,47,7.1,
+test,4,Đầu vào cao & ổn định (chủ yếu tại chỗ),212,31.9,
+test,5,Sinh viên trẻ xa nhà ổn định,264,39.8,
+train,0,Khủng hoảng học lực & tài chính sớm,433,14.0,93.3
+train,1,Bỏ thi / vắng đánh giá nhiều môn,145,4.7,53.8
+train,2,Animation thiếu dữ liệu môn học (enrolled=0),123,4.0,45.5
+train,3,Chuyển ngành / miễn giảm tín chỉ,242,7.8,26.9
+train,4,Đầu vào cao & ổn định (chủ yếu tại chỗ),868,28.0,20.4
+train,5,Sinh viên trẻ xa nhà ổn định,1285,41.5,16.7
+val,0,Khủng hoảng học lực & tài chính sớm,95,14.3,92.6
+val,1,Bỏ thi / vắng đánh giá nhiều môn,21,3.2,47.6
+val,2,Animation thiếu dữ liệu môn học (enrolled=0),35,5.3,31.4
+val,3,Chuyển ngành / miễn giảm tín chỉ,54,8.1,31.5
+val,4,Đầu vào cao & ổn định (chủ yếu tại chỗ),186,28.0,21.5
+val,5,Sinh viên trẻ xa nhà ổn định,273,41.1,17.2

@@ -1,0 +1,9 @@
+﻿target,stage_key,stage,strict,feature_set,n_features,model,encoding,cv_pr_auc_dropout_mean,val_pr_auc_dropout,val_recall_dropout,val_precision_dropout,val_macro_f1,test_recall_dropout,test_precision_dropout,test_f1_dropout,test_macro_f1,test_pr_auc_dropout,test_roc_auc_dropout,gap_val_minus_test_pr_auc
+binary,enroll_strict,enroll,True,raw,22,XGBoost,tree,0.6237,0.6559,0.6479,0.537,0.6806,0.6526,0.5187,0.578,0.6691,0.6061,0.7544,0.0497
+binary,enroll_full,enroll,False,raw,24,RandomForest,tree,0.7362,0.7408,0.6808,0.6532,0.7521,0.6526,0.572,0.6096,0.7028,0.7059,0.7922,0.0349
+binary,sem1,sem1,False,raw,30,LogReg,onehot,0.8579,0.8512,0.8216,0.7353,0.8304,0.7887,0.7304,0.7585,0.8188,0.8595,0.9049,-0.0083
+binary,sem2,sem2,False,engineered,48,XGBoost,tree,0.8868,0.8898,0.8263,0.7788,0.852,0.8075,0.7854,0.7963,0.849,0.8812,0.9176,0.0085
+multi,enroll_strict,enroll,True,raw,22,LightGBM,tree,0.6147,0.6581,0.5962,0.5991,0.5657,0.5399,0.5399,0.5399,0.5179,0.5964,0.7523,0.0617
+multi,enroll_full,enroll,False,raw,24,XGBoost,tree,0.7426,0.7432,0.6009,0.7033,0.6025,0.5869,0.641,0.6127,0.5524,0.7129,0.8028,0.0303
+multi,sem1,sem1,False,raw,30,LogReg,onehot,0.8586,0.8539,0.6901,0.7656,0.6502,0.6573,0.7955,0.7198,0.6622,0.853,0.9003,0.001
+multi,sem2,sem2,False,raw,36,LogReg,onehot,0.8797,0.8884,0.7324,0.7839,0.6816,0.6901,0.8448,0.7597,0.7038,0.8855,0.9213,0.0029

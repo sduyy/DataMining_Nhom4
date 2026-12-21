@@ -1,0 +1,179 @@
+======================================================================================
+0. KIỂM TRA TÍNH TOÀN VẸN SHAP & CẤU HÌNH XAI (NGƯỜI 5 - DUY)
+======================================================================================
+- enroll_strict (XGBoost     , log-odds   ): base_value=+0.0389, max_additivity_err=3.08e-06 (< 1e-3 OK)
+- enroll_full   (RandomForest, probability): base_value=+0.5006, max_additivity_err=4.77e-15 (< 1e-3 OK)
+- sem1          (LogReg      , log-odds   ): base_value=-0.3323, max_additivity_err=1.78e-15 (< 1e-3 OK)
+- sem2          (XGBoost     , log-odds   ): base_value=+0.0542, max_additivity_err=1.11e-05 (< 1e-3 OK)
+
+======================================================================================
+1. SHAP TOÀN CỤC QUA 4 MỐC THỜI GIAN (TOP 8 MỖI MỐC TRÊN TEST)
+======================================================================================
+
+--- Nhập học - Chặt (22 cột, XGBoost) ---
+ rank_shap                      feature             feature_vi  mean_abs_shap  shap_share_pct  spearman_val_vs_shap           direction
+         1            age_at_enrollment      Tuổi khi nhập học         0.4634           18.44                0.8680 Tăng rủi ro Dropout
+         2           scholarship_holder            Có học bổng         0.3848           15.31               -0.7359 Giảm rủi ro Dropout
+         3                       course              Ngành học         0.2882           11.47                   NaN    Danh mục đa nhãn
+         4                       gender      Giới tính (Nam=1)         0.2304            9.17                0.8306 Tăng rủi ro Dropout
+         5             application_mode  Phương thức xét tuyển         0.1790            7.12                   NaN    Danh mục đa nhãn
+         6              admission_grade Điểm xét tuyển đầu vào         0.1653            6.58               -0.7269 Giảm rủi ro Dropout
+         7            mother_occupation         Nghề nghiệp mẹ         0.1481            5.90                   NaN    Danh mục đa nhãn
+         8 previous_qualification_grade     Điểm bậc học trước         0.1189            4.73               -0.3837 Giảm rủi ro Dropout
+
+--- Nhập học - Đủ (24 cột, RandomForest) ---
+ rank_shap            feature             feature_vi  mean_abs_shap  shap_share_pct  spearman_val_vs_shap           direction
+         1 tuition_up_to_date  Đóng học phí đúng hạn         0.0858           20.01               -0.5669 Giảm rủi ro Dropout
+         2  age_at_enrollment      Tuổi khi nhập học         0.0620           14.46                0.8181 Tăng rủi ro Dropout
+         3 scholarship_holder            Có học bổng         0.0560           13.06               -0.7359 Giảm rủi ro Dropout
+         4             gender      Giới tính (Nam=1)         0.0389            9.07                0.8306 Tăng rủi ro Dropout
+         5   application_mode  Phương thức xét tuyển         0.0337            7.87                   NaN    Danh mục đa nhãn
+         6             debtor        Đang nợ học phí         0.0275            6.41                0.5901 Tăng rủi ro Dropout
+         7             course              Ngành học         0.0190            4.43                   NaN    Danh mục đa nhãn
+         8    admission_grade Điểm xét tuyển đầu vào         0.0179            4.16               -0.8972 Giảm rủi ro Dropout
+
+--- Sau kỳ 1 - Tối ưu (30 cột, LogReg) ---
+ rank_shap            feature            feature_vi  mean_abs_shap  shap_share_pct  spearman_val_vs_shap           direction
+         1       cu1_approved       Số môn đậu kỳ 1         1.5215           26.49                  -1.0 Giảm rủi ro Dropout
+         2       cu1_enrolled   Số môn đăng ký kỳ 1         0.4676            8.14                   1.0 Tăng rủi ro Dropout
+         3 tuition_up_to_date Đóng học phí đúng hạn         0.4607            8.02                  -1.0 Giảm rủi ro Dropout
+         4             course             Ngành học         0.3337            5.81                   NaN    Danh mục đa nhãn
+         5       cu1_credited Số môn miễn giảm kỳ 1         0.2849            4.96                   1.0 Tăng rủi ro Dropout
+         6  unemployment_rate     Tỷ lệ thất nghiệp         0.2760            4.80                   1.0 Tăng rủi ro Dropout
+         7             gender     Giới tính (Nam=1)         0.2191            3.81                   1.0 Tăng rủi ro Dropout
+         8  father_occupation       Nghề nghiệp cha         0.2154            3.75                   NaN    Danh mục đa nhãn
+
+--- Sau kỳ 2 (48 cột eng., XGBoost) ---
+ rank_shap            feature                   feature_vi  mean_abs_shap  shap_share_pct  spearman_val_vs_shap           direction
+         1    approval_rate_2               Tỷ lệ đậu kỳ 2         0.8596           18.91               -0.9360 Giảm rủi ro Dropout
+         2    approval_rate_1               Tỷ lệ đậu kỳ 1         0.4138            9.10               -0.8198 Giảm rủi ro Dropout
+         3 tuition_up_to_date        Đóng học phí đúng hạn         0.4060            8.93               -0.5669 Giảm rủi ro Dropout
+         4       cu2_approved              Số môn đậu kỳ 2         0.2708            5.96               -0.9666 Giảm rủi ro Dropout
+         5 sem2_zero_approved       Đậu 0 môn kỳ 2 (có ĐK)         0.2501            5.50                0.6270 Tăng rủi ro Dropout
+         6             course                    Ngành học         0.2082            4.58                   NaN    Danh mục đa nhãn
+         7  age_at_enrollment            Tuổi khi nhập học         0.1406            3.09                0.6968 Tăng rủi ro Dropout
+         8 delta_approval_2_1 Biến thiên tỷ lệ đậu (K2-K1)         0.1387            3.05               -0.5758 Giảm rủi ro Dropout
+
+======================================================================================
+2. ĐỐI CHIẾU SHAP VS PERMUTATION IMPORTANCE (PR-AUC DROP) & TÁC ĐỘNG ĐA CỘNG TUYẾN
+======================================================================================
+
+--- Nhập học - Đủ (24 cột, RandomForest) ---
+           feature  rank_shap  shap_share_pct  rank_perm_test  perm_test_pr_auc_mean  perm_val_pr_auc_mean
+tuition_up_to_date          1           20.01               1                 0.2189                0.2144
+ age_at_enrollment          2           14.46               2                 0.0317                0.0471
+scholarship_holder          3           13.06               3                 0.0250                0.0226
+            gender          4            9.07               4                 0.0115                0.0089
+            debtor          6            6.41               5                 0.0093                0.0097
+            course          7            4.43               6                 0.0078                0.0069
+ mother_occupation         10            3.38               7                 0.0037                0.0043
+  application_mode          5            7.87               8                 0.0029                0.0086
+
+--- Sau kỳ 1 - Tối ưu (30 cột, LogReg) ---
+           feature  rank_shap  shap_share_pct  rank_perm_test  perm_test_pr_auc_mean  perm_val_pr_auc_mean
+      cu1_approved          1           26.49               1                 0.4094                0.3761
+tuition_up_to_date          3            8.02               2                 0.0616                0.0679
+      cu1_enrolled          2            8.14               3                 0.0483                0.0849
+      cu1_credited          5            4.96               4                 0.0191                0.0250
+            course          4            5.81               5                 0.0137                0.0280
+ age_at_enrollment         11            3.55               6                 0.0129                0.0123
+ father_occupation          8            3.75               7                 0.0082                0.0054
+ unemployment_rate          6            4.80               8                 0.0079                0.0103
+
+--- Sau kỳ 2 (48 cột eng., XGBoost) ---
+           feature  rank_shap  shap_share_pct  rank_perm_test  perm_test_pr_auc_mean  perm_val_pr_auc_mean
+   approval_rate_2          1           18.91               1                 0.0524                0.0467
+tuition_up_to_date          3            8.93               2                 0.0420                0.0528
+   approval_rate_1          2            9.10               3                 0.0208                0.0139
+sem2_zero_approved          5            5.50               4                 0.0149                0.0201
+ age_at_enrollment          7            3.09               5                 0.0077                0.0108
+scholarship_holder         16            2.03               6                 0.0057                0.0021
+      cu2_approved          4            5.96               7                 0.0056                0.0044
+            course          6            4.58               8                 0.0044                0.0115
+
+-> Lưu ý đa cộng tuyến ở mốc sem2 (theo cảnh báo EDA của Hưng):
+                   rank_shap  shap_share_pct  rank_perm_test  perm_test_pr_auc_mean
+feature                                                                            
+cu2_approved               4            5.96               7                 0.0056
+approval_rate_2            1           18.91               1                 0.0524
+total_approved_12         20            1.35              19                 0.0007
+cu1_approved              36            0.49              27                 0.0002
+cu2_grade                 18            1.62              24                 0.0002
+cu1_grade                 17            1.74              15                 0.0014
+-> Giải thích: Do cu1/cu2_approved, approval_rate_2 và total_approved_12 tương quan rất mạnh (rho ~ 0.89-0.96), khi hoán vị TỪNG biến đơn lẻ ở Permutation Importance, các biến cộng tuyến còn lại gánh hộ thông tin nên PR-AUC drop của từng biến bị thu nhỏ; SHAP chia tỷ trọng hợp lý giữa nhóm biến học vụ nhưng cần diễn giải theo CỤM yếu tố (học vụ kỳ 2 / học vụ kỳ 1 / tài chính) thay vì tách rời.
+
+======================================================================================
+3. PHÂN TÍCH LỖI FALSE NEGATIVE (BỎ SÓT DROPOUT) TRÊN TẬP TEST
+======================================================================================
+[3A. Recall & số ca FN theo 6 chân dung sinh viên (C0..C5)]:
+ cluster_id                                 persona_name  n_test  n_dropout  tp  fn  fp  recall_dropout_pct  precision_dropout_pct
+          0          Khủng hoảng học lực & tài chính sớm      91         87  83   4   4                95.4                   95.4
+          1             Bỏ thi / vắng đánh giá nhiều môn      28         12   9   3   7                75.0                   56.2
+          2 Animation thiếu dữ liệu môn học (enrolled=0)      22         10   9   1  10                90.0                   47.4
+          3             Chuyển ngành / miễn giảm tín chỉ      47          7   5   2  11                71.4                   31.2
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ)     212         45  36   9  32                80.0                   52.9
+          5                 Sinh viên trẻ xa nhà ổn định     264         52  41  11  42                78.8                   49.4
+
+[3B. Giải phẫu cơ chế của các ca False Negative tại mốc Sau kỳ 1 (ngưỡng Vàng 0.36)]:
+                            fn_mechanism  n_fn  caught_at_sem2  mean_p_sem1  mean_p_sem2  mean_cu1_approved  mean_cu2_approved  pct_tuition_ok  pct_of_all_fn
+Học lực & học phí đều ổn (ngoài dữ liệu)    17               0        0.181        0.125                5.7                6.3           100.0           56.7
+                Gãy gánh đột ngột ở kỳ 2     6               6        0.252        0.891                3.8                0.0           100.0           20.0
+      Suy giảm nhẹ / nguyên nhân hỗn hợp     6               0        0.200        0.273                5.3                4.7           100.0           20.0
+      Animation thiếu dữ liệu môn (0-CU)     1               0        0.356        0.221                0.0                0.0           100.0            3.3
+
+[3C. So sánh hồ sơ trung bình TP vs FN vs TN tại mốc Sau kỳ 1 (ngưỡng Vàng 0.36)]:
+                    TP_sem1_yellow (n=183)  FN_sem1_yellow (n=30)  TN_sem1_yellow (n=345)
+feature                                                                                  
+p_sem1                               0.828                  0.205                   0.145
+p_sem2                               0.840                  0.311                   0.115
+age_at_enrollment                   26.393                 22.100                  21.446
+admission_grade                    125.271                128.897                 128.682
+cu1_approved                         2.011                  5.067                   6.362
+cu1_grade                            6.825                 12.465                  12.841
+approval_rate_1                      0.322                  0.797                   0.924
+cu2_approved                         1.404                  4.500                   6.200
+cu2_grade                            5.300                  9.782                  12.945
+approval_rate_2                      0.228                  0.655                   0.899
+delta_approval_2_1                  -0.095                 -0.142                  -0.026
+tuition_up_to_date                   0.617                  1.000                   0.997
+debtor                               0.279                  0.000                   0.067
+scholarship_holder                   0.055                  0.200                   0.374
+no_cu_record                         0.049                  0.033                   0.006
+
+======================================================================================
+4. PHÂN TÍCH SỰ NHIỄU CỦA LỚP 'ENROLLED' TRÊN TẬP TEST
+======================================================================================
+                                                    analysis  total_group  n_correct_or_other  n_enrolled  n_graduate  pct_enrolled_in_errors
+           multi_sem1: Dropout bị bỏ sót -> dự đoán thành gì          213                 140          52          21                    71.2
+           multi_sem2: Dropout bị bỏ sót -> dự đoán thành gì          213                 147          51          15                    77.3
+       binary_sem1_0.50: False Positive thực chất là lớp nào           62                   0          39          23                    62.9
+binary_sem1_yellow_0.36: False Positive thực chất là lớp nào          106                   0          62          44                    58.5
+       binary_sem2_0.50: False Positive thực chất là lớp nào           47                   0          37          10                    78.7
+
+Phân bố xác suất Dropout (sem1 binary) theo nhãn thực tế 3 lớp:
+   * Dropout  (n=213): p_sem1 mean=0.740, median=0.842 | cu1_approved mean=2.44, tuition_ok=67.1%
+   * Enrolled (n=119): p_sem1 mean=0.412, median=0.376 | cu1_approved mean=4.11, tuition_ok=94.1%
+   * Graduate (n=332): p_sem1 mean=0.184, median=0.132 | cu1_approved mean=6.36, tuition_ok=98.8%
+
+======================================================================================
+5. GIẢI THÍCH CỤC BỘ 4 CA CÁ NHÂN TIÊU BIỂU (TEST)
+======================================================================================
+                                    case_id stage_explained  student_id true_target  cluster_id  p_sem1  p_sem2                                                        top3_risk_drivers                                                    top3_protective_drivers
+       Case 1: TP Đỏ (C0 - Khủng hoảng kép)            sem1        2253     Dropout           0  0.9996  0.9945 cu1_approved(+3.22); tuition_up_to_date(+1.92); age_at_enrollment(+0.99)       cu1_enrolled(-0.44); previous_qualification(-0.37); displaced(-0.23)
+ Case 2: TP Vàng (Cứu được nhờ ngưỡng 0.36)            sem1        1683     Dropout           5  0.4055  0.3186                     cu1_approved(+1.17); gender(+0.31); displaced(+0.19) unemployment_rate(-0.48); mother_qualification(-0.46); cu1_enrolled(-0.44)
+Case 4: FP là SV Enrolled (Nhiễu ranh giới)            sem1        4180    Enrolled           5  0.7965  0.8362                        course(+1.24); debtor(+0.63); cu1_approved(+0.49)   tuition_up_to_date(-0.26); age_at_enrollment(-0.21); cu1_credited(-0.17)
+Case 3: FN Kỳ 1 -> Bắt ở Kỳ 2 (Gãy gánh K2)            sem1        3719     Dropout           0  0.1485  0.9522       gender(+0.31); unemployment_rate(+0.14); scholarship_holder(+0.13)           cu1_approved(-0.88); tuition_up_to_date(-0.26); displaced(-0.23)
+Case 3: FN Kỳ 1 -> Bắt ở Kỳ 2 (Gãy gánh K2)            sem2        3719     Dropout           0  0.1485  0.9522   approval_rate_2(+1.20); sem2_zero_approved(+0.89); cu2_approved(+0.51)        approval_rate_1(-0.48); tuition_up_to_date(-0.18); displaced(-0.11)
+
+======================================================================================
+6. BẢNG XÂU CHUỖI: PHÂN CỤM + LUẬT KẾT HỢP + SHAP -> KHUYẾN NGHỊ CAN THIỆP
+======================================================================================
+ cluster_id                                 persona_name dropout_train  test_recall_sem1_yellow_pct  test_fn_sem1_yellow                               intervention_timing                                                                                recommended_action
+          0          Khủng hoảng học lực & tài chính sớm         93.3%                         95.4                    4                     Nhập học + Ngay sau Kỳ 1 (Đỏ)        Can thiệp khẩn cấp: tư vấn 1-1 bắt buộc, gia hạn/hỗ trợ học phí, lộ trình giảm tải tín chỉ
+          1             Bỏ thi / vắng đánh giá nhiều môn         53.8%                         75.0                    3                         Giữa & Sau Kỳ 1 (Đỏ/Vàng)       Cảnh báo chuyên cần sớm khi vắng thi >=1 môn; cố vấn học tập liên hệ trước kỳ thi cuối kỳ 2
+          2 Animation thiếu dữ liệu môn học (enrolled=0)         45.5%                         90.0                    1       Ngay từ Kỳ 1 (hệ thống dữ liệu + tài chính) Chuẩn hóa ghi nhận điểm/tín chỉ khoa Animation (tránh điểm mù mô hình); theo dõi sát chậm học phí
+          3             Chuyển ngành / miễn giảm tín chỉ         26.9%                         71.4                    2 Sau Kỳ 1 (Vàng khi có tín hiệu tài chính/rớt môn)                       Hỗ trợ lịch học linh hoạt cho SV vừa học vừa làm; nhắc đóng học phí định kỳ
+          4      Đầu vào cao & ổn định (chủ yếu tại chỗ)         20.4%                         80.0                    9                      Giữa Kỳ 2 (Check-in giữa kỳ)              Thêm điểm kiểm tra giữa kỳ 2 (điểm quá trình/vắng thi) để bắt nhóm gãy gánh đột ngột
+          5                 Sinh viên trẻ xa nhà ổn định         16.7%                         78.8                   11               Tự động hóa mức Xanh (chi phí thấp)            Duy trì nhắc lịch tự động; ưu tiên nguồn lực cố vấn cho cụm C0, C1, C2 và nhóm Vàng/Đỏ
+
+Biểu đồ đã xuất (7 PNG): ['01_shap_global_4stages.png', '02_shap_beeswarm_sem1_sem2.png', '03_shap_vs_permutation_importance.png', '04_local_shap_cases.png', '05_error_analysis_fn_by_cluster.png', '06_enrolled_noise_analysis.png', '07_sem1_onehot_top_categories.png']

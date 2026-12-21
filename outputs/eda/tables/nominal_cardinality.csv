@@ -1,0 +1,10 @@
+,n_unique,top1_%,n_cat_<1%
+marital_status,6,88.6,3
+application_mode,18,38.6,9
+course,17,17.3,1
+previous_qualification,17,84.0,12
+nationality,21,97.5,20
+mother_qualification,29,24.2,21
+father_qualification,34,27.3,27
+mother_occupation,32,35.6,22
+father_occupation,46,22.8,34

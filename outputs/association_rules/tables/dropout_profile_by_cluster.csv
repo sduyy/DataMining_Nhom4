@@ -1,0 +1,13 @@
+﻿risk_indicator,Toàn trường (n=995),Cụm 0 (Khủng hoảng) (n=404),Cụm 1 (Bỏ thi) (n=78),Cụm 2 (Animation 0-CU) (n=56),Rủi ro ẩn C0 (An toàn->C0) (n=21)
+tuition=Late,32.2,34.4,47.4,26.8,33.3
+debtor=Yes,21.7,19.6,25.6,23.2,14.3
+scholarship=No,90.4,94.1,96.2,83.9,81.0
+age=>23,48.0,61.4,65.4,14.3,9.5
+gender=male,48.8,53.5,52.6,50.0,33.3
+attendance=Evening,15.8,20.0,14.1,0.0,4.8
+admission_grade=Low,41.0,48.5,43.6,26.8,42.9
+sem1_approval=0pct,35.1,80.7,28.2,0.0,4.8
+sem2_approval=0pct,45.6,96.5,41.0,0.0,95.2
+sem1_without_eval>=1,9.3,4.5,57.7,0.0,4.8
+sem2_without_eval>=1,9.3,1.5,94.9,0.0,0.0
+no_cu_record=Yes,5.6,0.0,0.0,100.0,0.0

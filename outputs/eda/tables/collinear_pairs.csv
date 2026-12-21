@@ -1,0 +1,4 @@
+a,b,spearman
+cu1_enrolled,cu2_enrolled,0.962
+cu1_credited,cu2_credited,0.914
+cu1_approved,cu2_approved,0.892

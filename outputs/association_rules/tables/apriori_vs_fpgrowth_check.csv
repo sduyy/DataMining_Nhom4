@@ -1,0 +1,3 @@
+﻿algorithm,min_support,min_confidence,min_lift,n_rules,runtime_sec,exact_rule_set_match,max_abs_diff_conf,max_abs_diff_lift
+FP-Growth,0.05,0.5,1.2,146,0.3127,True,0.0,0.0
+Apriori,0.05,0.5,1.2,146,0.1009,True,0.0,0.0

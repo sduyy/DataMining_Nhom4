@@ -1,0 +1,132 @@
+====================================================================================
+0. THIẾT LẬP & KỶ LUẬT CHỐNG RÒ RỈ DỮ LIỆU (HÀO)
+====================================================================================
+- Dữ liệu: 3096 SV train (Dropout=32.14%), 664 SV val (32.08%), 664 SV test (32.08%).
+- Tách 4 mốc: enroll_strict (22 cột, bỏ debtor/tuition_up_to_date), enroll_full (24 cột), sem1 (30 cột), sem2 (36 cột).
+- Mọi encoder/scaler chỉ fit trong từng fold của 5-fold CV trên TRAIN; KHÔNG dùng cluster_id làm feature.
+- Tập TEST (664 SV) khóa kín hoàn toàn ở Bước 1..3, chỉ đánh giá đúng 1 lần ở Bước 4.
+
+====================================================================================
+1. KẾT QUẢ BƯỚC 1 - ĐỐI CHỨNG 5 MÔ HÌNH BASELINE (BAO GỒM DECISION TREE)
+====================================================================================
+[Trung bình 4 mốc thời gian trên TRAIN CV & VAL]:
+target        model  cv_pr_auc_dropout_mean  val_pr_auc_dropout  val_recall_dropout  val_macro_f1
+binary      XGBoost                  0.7752              0.7700              0.6984        0.7776
+binary       LogReg                  0.7697              0.7682              0.7476        0.7664
+binary RandomForest                  0.7628              0.7624              0.6784        0.7785
+binary     LightGBM                  0.7694              0.7552              0.6702        0.7668
+binary DecisionTree                  0.6955              0.6986              0.7465        0.7335
+ multi      XGBoost                  0.7741              0.7746              0.6526        0.6348
+ multi       LogReg                  0.7658              0.7687              0.6397        0.6190
+ multi RandomForest                  0.7617              0.7680              0.6854        0.6187
+ multi     LightGBM                  0.7627              0.7616              0.6526        0.6251
+ multi DecisionTree                  0.6884              0.7043              0.5610        0.5758
+-> Lý do dừng DecisionTree ở Bước 1: PR-AUC trung bình trên VAL chỉ đạt 0.6986 (kém nhất trong 5 mô hình; mô hình dẫn đầu XGBoost đạt 0.7700). Giữ DecisionTree làm mốc đối chứng cơ sở và tập trung Bước 2-3 cho 4 họ mô hình mạnh hơn.
+
+====================================================================================
+2. KẾT QUẢ BƯỚC 2 - THÍ NGHIỆM CẢI TIẾN (ABLATION TRÊN TRAIN CV & VAL)
+====================================================================================
+[2A] Xử lý mất cân bằng lớp (none vs class_weight vs smote_onehot):
+target imbalance_strategy  n_runs  mean_cv_pr_auc  mean_val_pr_auc  max_val_pr_auc  mean_val_recall  mean_val_precision  mean_val_macro_f1
+binary       class_weight      12          0.8249           0.8136          0.8855           0.7320              0.7392             0.8051
+binary               none      12          0.8260           0.8148          0.8872           0.6565              0.8156             0.8079
+binary       smote_onehot      12          0.8226           0.8151          0.8808           0.6894              0.7844             0.8066
+ multi       class_weight      12          0.8222           0.8172          0.8883           0.6890              0.7564             0.6553
+ multi               none      12          0.8262           0.8184          0.8944           0.7132              0.7519             0.6357
+ multi       smote_onehot      12          0.8235           0.8184          0.8884           0.6945              0.7654             0.6521
+-> Quyết định 2A: Chọn `class_weight='balanced'` vì ở bài toán 2 lớp đẩy Recall trung bình từ 65.6% lên 73.2% (cao hơn SMOTE 68.9%), đạt Macro-F1 cao nhất ở bài toán 3 lớp (0.655), nhanh và không tạo mẫu giả.
+
+[2B] Đặc trưng mới (raw vs engineered):
+target     stage_key  raw_cv_pr_auc  eng_cv_pr_auc  delta_cv_pr_auc  raw_val_pr_auc  eng_val_pr_auc  delta_val_pr_auc  delta_val_recall  delta_val_macro_f1
+binary enroll_strict         0.6025         0.5977          -0.0048          0.6148          0.6132           -0.0016           -0.0035              0.0017
+binary   enroll_full         0.7337         0.7314          -0.0024          0.7183          0.7184            0.0002           -0.0059              0.0005
+binary          sem1         0.8609         0.8588          -0.0021          0.8422          0.8424            0.0002            0.0035             -0.0030
+binary          sem2         0.8801         0.8822           0.0021          0.8804          0.8808            0.0003            0.0118             -0.0037
+ multi enroll_strict         0.5976         0.5937          -0.0039          0.6212          0.6225            0.0013           -0.0082              0.0037
+ multi   enroll_full         0.7312         0.7303          -0.0009          0.7238          0.7198           -0.0040           -0.0070              0.0037
+ multi          sem1         0.8567         0.8586           0.0019          0.8449          0.8435           -0.0014            0.0082              0.0006
+ multi          sem2         0.8788         0.8795           0.0007          0.8830          0.8828           -0.0002           -0.0129             -0.0117
+-> Quyết định 2B: Giữ bộ gốc `raw` cho enroll_strict, enroll_full, sem1 (và 3 lớp); chỉ dùng `engineered` (có delta kỳ 1->kỳ 2) cho `binary/sem2` (thay đổi Recall +1.2 điểm % và PR-AUC +0.0003).
+
+====================================================================================
+3. BƯỚC 4 - BẢNG KẾT QUẢ CHÍNH THỨC TRÊN TẬP TEST (ĐỐI CHIẾU VAL)
+====================================================================================
+target     stage_key        model feature_set  val_pr_auc_dropout  test_pr_auc_dropout  test_recall_dropout  test_precision_dropout  test_macro_f1  test_roc_auc_dropout  gap_val_minus_test_pr_auc
+binary enroll_strict      XGBoost         raw              0.6559               0.6061               0.6526                  0.5187         0.6691                0.7544                     0.0497
+binary   enroll_full RandomForest         raw              0.7408               0.7059               0.6526                  0.5720         0.7028                0.7922                     0.0349
+binary          sem1       LogReg         raw              0.8512               0.8595               0.7887                  0.7304         0.8188                0.9049                    -0.0083
+binary          sem2      XGBoost  engineered              0.8898               0.8812               0.8075                  0.7854         0.8490                0.9176                     0.0085
+ multi enroll_strict     LightGBM         raw              0.6581               0.5964               0.5399                  0.5399         0.5179                0.7523                     0.0617
+ multi   enroll_full      XGBoost         raw              0.7432               0.7129               0.5869                  0.6410         0.5524                0.8028                     0.0303
+ multi          sem1       LogReg         raw              0.8539               0.8530               0.6573                  0.7955         0.6622                0.9003                     0.0010
+ multi          sem2       LogReg         raw              0.8884               0.8855               0.6901                  0.8448         0.7038                0.9213                     0.0029
+
+====================================================================================
+4. HIỆU NĂNG NGƯỠNG ĐÃ ĐÓNG BĂNG & HỆ THỐNG CẢNH BÁO 3 MỨC TRÊN TEST
+====================================================================================
+[Ngưỡng vận hành đã khóa từ Bước 3 trên VAL, áp thẳng lên TEST]:
+    stage_key        model  operating_point  frozen_threshold  test_recall_dropout  test_precision_dropout  test_f1_dropout  test_f2_dropout  test_macro_f1  alert_rate_pct  n_alert_test
+enroll_strict      XGBoost     default_0.50              0.50               0.6526                  0.5187           0.5780           0.6205         0.6691            40.4           268
+enroll_strict      XGBoost       f2_optimal              0.22               0.9014                  0.3951           0.5494           0.7175         0.5243            73.2           486
+enroll_strict      XGBoost recall_85_target              0.30               0.8779                  0.4359           0.5826           0.7299         0.5959            64.6           429
+  enroll_full RandomForest     default_0.50              0.50               0.6526                  0.5720           0.6096           0.6347         0.7028            36.6           243
+  enroll_full RandomForest       f2_optimal              0.24               0.9437                  0.3851           0.5469           0.7314         0.4927            78.6           522
+  enroll_full RandomForest recall_85_target              0.30               0.9014                  0.4364           0.5881           0.7430         0.5948            66.3           440
+         sem1       LogReg     default_0.50              0.50               0.7887                  0.7304           0.7585           0.7763         0.8188            34.6           230
+         sem1       LogReg       f2_optimal              0.39               0.8404                  0.6486           0.7321           0.7934         0.7880            41.6           276
+         sem1       LogReg recall_85_target              0.36               0.8592                  0.6332           0.7291           0.8019         0.7822            43.5           289
+         sem2      XGBoost     default_0.50              0.50               0.8075                  0.7854           0.7963           0.8030         0.8490            33.0           219
+         sem2      XGBoost       f2_optimal              0.31               0.8638                  0.6643           0.7510           0.8149         0.8027            41.7           277
+         sem2      XGBoost recall_85_target              0.44               0.8169                  0.7373           0.7751           0.7996         0.8301            35.5           236
+
+[Phân tầng 3 mức Đỏ / Vàng / Xanh trên TEST]:
+    stage_key        model                 tier   prob_range  n_students  pct_students  n_dropout  actual_dropout_pct  capture_of_total_dropouts_pct
+enroll_strict      XGBoost Đỏ (Nguy cơ rất cao)      >= 0.75          95          14.3         63                66.3                           29.6
+enroll_strict      XGBoost  Vàng (Cần theo dõi) [0.30, 0.75)         334          50.3        124                37.1                           58.2
+enroll_strict      XGBoost       Xanh (An toàn)       < 0.30         235          35.4         26                11.1                           12.2
+  enroll_full RandomForest Đỏ (Nguy cơ rất cao)      >= 0.61         147          22.1        103                70.1                           48.4
+  enroll_full RandomForest  Vàng (Cần theo dõi) [0.30, 0.61)         293          44.1         89                30.4                           41.8
+  enroll_full RandomForest       Xanh (An toàn)       < 0.30         224          33.7         21                 9.4                            9.9
+         sem1       LogReg Đỏ (Nguy cơ rất cao)      >= 0.59         199          30.0        159                79.9                           74.6
+         sem1       LogReg  Vàng (Cần theo dõi) [0.36, 0.59)          90          13.6         24                26.7                           11.3
+         sem1       LogReg       Xanh (An toàn)       < 0.36         375          56.5         30                 8.0                           14.1
+         sem2      XGBoost Đỏ (Nguy cơ rất cao)      >= 0.56         207          31.2        166                80.2                           77.9
+         sem2      XGBoost  Vàng (Cần theo dõi) [0.44, 0.56)          29           4.4          8                27.6                            3.8
+         sem2      XGBoost       Xanh (An toàn)       < 0.44         428          64.5         39                 9.1                           18.3
+
+====================================================================================
+5. SO SÁNH 2 LỚP VS 3 LỚP & PHÂN TÍCH NHIỄU LỚP 'ENROLLED' (TEST)
+====================================================================================
+    stage_key    model  actual_Dropout__pred_Dropout  actual_Dropout__pred_Enrolled  actual_Dropout__pred_Graduate
+enroll_strict LightGBM                         115.0                           46.0                           52.0
+  enroll_full  XGBoost                         125.0                           43.0                           45.0
+         sem1   LogReg                         140.0                           52.0                           21.0
+         sem2   LogReg                         147.0                           51.0                           15.0
+-> Ở bài toán 3 lớp, tại sem1 (LogReg) và sem2 (LogReg) vẫn nhầm lần lượt 52 và 51/213 ca Dropout sang Enrolled, làm Recall Dropout bị kẹt ở 65.7%-69.0%. Khi chuyển sang bài toán 2 lớp với ngưỡng cảnh báo Vàng (0.36 ở sem1), hệ thống bắt đúng 183/213 ca Dropout (85.9%) trên TEST.
+
+====================================================================================
+6. KẾT LUẬN MỐC CẢNH BÁO SỚM TỐI ƯU
+====================================================================================
+- Lúc nhập học bản chặt (22 cột, XGBoost): Test PR-AUC = 0.6061 (chỉ lọc thô; cần theo dõi 64.6% SV để bắt 87.8% Dropout).
+- Lúc nhập học bản đủ (24 cột, RandomForest): Test PR-AUC = 0.7059 (chênh +0.0998 nhờ 2 biến tài chính; cần lưu ý rủi ro thời điểm ghi nhận).
+- SAU KỲ 1 (30 cột, LogReg): Test PR-AUC nhảy vọt lên 0.8595 (+0.2534 so với nhập học chặt), ROC-AUC = 0.9049. Hệ thống 3 mức gom nhóm Đỏ (30.0% SV, Dropout 79.9%) + Vàng (13.6% SV, Dropout 26.7%) bắt đúng 85.9% Dropout, còn 56.5% SV nhóm Xanh chỉ có 8.0% bỏ học.
+- SAU KỲ 2 (48 cột engineered, XGBoost): Test PR-AUC = 0.8812 (chỉ tăng thêm +0.0217 so với sem1) nhưng đã trễ cho can thiệp năm nhất.
+=> KẾT LUẬN: Mốc SAU KỲ 1 là thời điểm vàng tối ưu nhất cho hệ thống cảnh báo sớm.
+
+====================================================================================
+7. GÓI BÀN GIAO CHO NGƯỜI 5 (DUY - XAI SHAP & PHÂN TÍCH LỖI)
+====================================================================================
+- Đã lưu 8 file mô hình (.joblib, sklearn=1.10.0) tại models/ và models/model_manifest.json:
+   * models/binary__enroll_strict__XGBoost.joblib (in=22, out=22, feature_set=raw, Test PR-AUC=0.6061)
+   * models/binary__enroll_full__RandomForest.joblib (in=24, out=24, feature_set=raw, Test PR-AUC=0.7059)
+   * models/binary__sem1__LogReg.joblib (in=30, out=102, feature_set=raw, Test PR-AUC=0.8595)
+   * models/binary__sem2__XGBoost.joblib (in=48, out=48, feature_set=engineered, Test PR-AUC=0.8812)
+   * models/multi__enroll_strict__LightGBM.joblib (in=22, out=22, feature_set=raw, Test PR-AUC=0.5964)
+   * models/multi__enroll_full__XGBoost.joblib (in=24, out=24, feature_set=raw, Test PR-AUC=0.7129)
+   * models/multi__sem1__LogReg.joblib (in=30, out=102, feature_set=raw, Test PR-AUC=0.8530)
+   * models/multi__sem2__LogReg.joblib (in=36, out=108, feature_set=raw, Test PR-AUC=0.8855)
+- Lưu ý XAI cho Duy: với model có feature_set='engineered' (binary/sem2), nhớ gọi `classification.add_domain_features(X, 'sem2')` trước khi predict/transform; dùng `shap.LinearExplainer` cho LogReg và `shap.TreeExplainer` cho XGBoost/RandomForest/LightGBM.
+- Dự đoán từng sinh viên để phân tích lỗi & ghép với student_clusters.csv:
+   * outputs/classification/tables/step4_predictions_test.csv (664 SV x 8 cấu hình)
+   * outputs/classification/tables/step4_predictions_val.csv (664 SV x 8 cấu hình)
+- 5 biểu đồ báo cáo tại outputs/classification/: ['01_stage_progression_val_vs_test.png', '02_pr_curves_by_stage_test.png', '03_ablation_imbalance_and_fe.png', '04_confusion_matrices_sem1_sem2_test.png', '05_risk_tiers_test.png']

@@ -1,11 +1,4 @@
-"""
-clustering.py - Phân cụm & Xây dựng Chân dung Sinh viên (Người 2 - Dũng).
-Chạy: python src/clustering.py
-
-Phương pháp: K-Prototypes (chính, dữ liệu hỗn hợp) + đối chứng K-Means (thuần số) & Hierarchical-Gower.
-Chống rò rỉ: mọi phép biến đổi (log1p, StandardScaler, mô hình, PCA, đặt tên cụm) CHỈ fit trên TRAIN;
-val/test chỉ dự đoán ngoài mẫu. Cụm dùng đặc trưng mốc `sem2` -> KHÔNG join vào mô hình `enroll`/`sem1`.
-"""
+"""Phân cụm dữ liệu hỗn hợp (K-Prototypes K=6) và đối chứng K-Means / Hierarchical-Gower (chỉ fit trên train)."""
 from __future__ import annotations
 
 import sys
@@ -35,10 +28,7 @@ for _w in (FutureWarning, UserWarning):
     warnings.filterwarnings("ignore", category=_w)
 sns.set_theme(style="whitegrid", font_scale=0.92)
 
-# ----------------------------------------------------------------------------
-# 0. CẤU HÌNH & CHỌN ĐẶC TRƯNG (loại biến vĩ mô theo khóa & biến gần hằng số)
-# ----------------------------------------------------------------------------
-OUT_DIR = P.ROOT / "reports" / "clustering"
+OUT_DIR = P.ROOT / "outputs" / "clustering"
 TAB_DIR = OUT_DIR / "tables"
 CLUSTERS_OUT = P.PROC_DIR / "student_clusters.csv"
 
@@ -53,9 +43,6 @@ K_RANGE, BEST_K = range(2, 9), 6
 KP_GAMMA, KP_INIT, KP_N_INIT, SKEW_THRES = 1.0, "Huang", 10, 1.5
 
 
-# ----------------------------------------------------------------------------
-# 1. TIỀN XỬ LÝ & MA TRẬN KHOẢNG CÁCH
-# ----------------------------------------------------------------------------
 def select_skewed_cols(df_tr: pd.DataFrame) -> list[str]:
     """Chọn cột số lệch phải > 1.5 trên TRAIN (bỏ biến thứ tự, giữ đối xứng cặp cu1/cu2)."""
     skewed = set()
@@ -98,9 +85,6 @@ def remap_by_dropout(labels: np.ndarray, y_bin: np.ndarray) -> dict[int, int]:
     return {old: new for new, old in enumerate(sorted(rates, key=lambda c: (-rates[c], c)))}
 
 
-# ----------------------------------------------------------------------------
-# 2. ĐÁNH GIÁ K=2..8 & ĐẶT TÊN CHÂN DUNG ĐỘNG
-# ----------------------------------------------------------------------------
 def evaluate_k_grid(X_num_sc: np.ndarray, X_mix: np.ndarray, cat_idx: list[int],
                     D_gow: np.ndarray, D_kp: np.ndarray, y_tr: np.ndarray) -> tuple[pd.DataFrame, dict]:
     """Chạy K=2..8 cho K-Prototypes, K-Means và Hierarchical-Gower trên tập TRAIN."""
@@ -223,9 +207,6 @@ def build_persona_tables(df_all: pd.DataFrame, meta: dict[int, tuple[str, str]])
     return prof, pd.DataFrame(cat_rows)
 
 
-# ----------------------------------------------------------------------------
-# 3. XUẤT BỘ 6 BIỂU ĐỒ
-# ----------------------------------------------------------------------------
 def save_fig(fname: str) -> None:
     plt.tight_layout()
     plt.savefig(OUT_DIR / fname, dpi=140)
@@ -336,13 +317,13 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
     save_fig("06_clusters_pca_2d.png")
 
 
-# ----------------------------------------------------------------------------
-# 4. LUỒNG CHÍNH
-# ----------------------------------------------------------------------------
 def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True); TAB_DIR.mkdir(parents=True, exist_ok=True)
-    lines = []
-    def log(*a): s = " ".join(str(x) for x in a); print(s); lines.append(s)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    TAB_DIR.mkdir(parents=True, exist_ok=True)
+    lines: list[str] = []
+
+    def add(*a) -> None:
+        lines.append(" ".join(str(x) for x in a))
 
     splits_path = P.PROC_DIR / "splits.csv"
     if not splits_path.exists():
@@ -368,19 +349,18 @@ def main() -> None:
     y_tr_bin = df_tr[P.TARGET_BIN].to_numpy()
     train_base = float(y_tr_bin.mean() * 100)
 
-    log("=" * 76 + "\n0. TIỀN XỬ LÝ PHÂN CỤM (CHỈ FIT TRÊN TRAIN, SÀNG LỌC NHIỄU & LOG1P ĐỐI XỨNG)\n" + "=" * 76)
-    log(f"- Tổng mẫu: {len(df)} (train={len(df_tr)}, val={(df['split']=='val').sum()}, test={(df['split']=='test').sum()})")
-    log(f"- Đặc trưng dùng: {len(NUM_COLS)} số/thứ tự + {len(CAT_COLS)} danh mục/nhị phân (loại vĩ mô {list(DROP_MACRO)} & hằng số {list(DROP_CONST_CAT)}).")
-    log(f"- Thiếu ẩn (no_cu_record=1): {int(df['no_cu_record'].sum())} SV (train={int(df_tr['no_cu_record'].sum())}), 100% Animation.")
-    log(f"- Cột log1p đối xứng: {skew_cols}\n- Cảnh báo: cụm dùng đặc trưng `sem2` -> KHÔNG join vào bài toán `enroll`/`sem1`.")
+    add("=" * 76 + "\n0. TIỀN XỬ LÝ PHÂN CỤM (CHỈ FIT TRÊN TRAIN, SÀNG LỌC NHIỄU & LOG1P ĐỐI XỨNG)\n" + "=" * 76)
+    add(f"- Tổng mẫu: {len(df)} (train={len(df_tr)}, val={(df['split']=='val').sum()}, test={(df['split']=='test').sum()})")
+    add(f"- Đặc trưng dùng: {len(NUM_COLS)} số/thứ tự + {len(CAT_COLS)} danh mục/nhị phân (loại vĩ mô {list(DROP_MACRO)} & hằng số {list(DROP_CONST_CAT)}).")
+    add(f"- Thiếu ẩn (no_cu_record=1): {int(df['no_cu_record'].sum())} SV (train={int(df_tr['no_cu_record'].sum())}), 100% Animation.")
+    add(f"- Cột log1p đối xứng: {skew_cols}\n- Cảnh báo: cụm dùng đặc trưng `sem2` -> KHÔNG join vào bài toán `enroll`/`sem1`.")
 
-    # Đánh giá K=2..8 trên TRAIN
-    log("\n" + "=" * 76 + f"\n1. CHỌN SỐ CỤM & ĐỐI CHỨNG THUẬT TOÁN (TRAIN, n={len(df_tr)})\n" + "=" * 76)
+    add("\n" + "=" * 76 + f"\n1. CHỌN SỐ CỤM & ĐỐI CHỨNG THUẬT TOÁN (TRAIN, n={len(df_tr)})\n" + "=" * 76)
     k_df, art = evaluate_k_grid(X_num_all[tr_mask], X_mix_all[tr_mask], cat_idx, D_gow_tr, D_kp_tr, y_tr_bin)
     k_df.to_csv(TAB_DIR / "k_selection_metrics.csv", index=False, encoding="utf-8-sig")
-    log(k_df.to_string(index=False))
+    add(k_df.to_string(index=False))
 
-    # Gán cụm K=6 (giữ nguyên nhãn fit trên train, chỉ predict ngoài mẫu cho val/test), kiểm tra seed=99 & đối chiếu K-Means / HC-Gower
+    # Giữ nguyên nhãn fit trên train, chỉ predict ngoài mẫu cho val/test.
     kp_best, kp_tr_raw = art["kp_best"], art["kp_labels"]
     kp_alt = KPrototypes(n_clusters=BEST_K, gamma=KP_GAMMA, init=KP_INIT, n_init=KP_N_INIT, random_state=99, n_jobs=-1).fit_predict(X_mix_all[tr_mask], categorical=cat_idx)
     kp_raw_all = np.empty(len(df), dtype=int)
@@ -410,20 +390,19 @@ def main() -> None:
         for name, a, b in pairs
     ])
     comp_df.to_csv(TAB_DIR / f"method_comparison_k{BEST_K}.csv", index=False, encoding="utf-8-sig")
-    log("\n" + "=" * 76 + f"\n2. ĐỘ ỔN ĐỊNH & TƯƠNG ĐỒNG Ở K={BEST_K} (TRAIN)\n" + "=" * 76 + "\n" + comp_df.to_string(index=False))
+    add("\n" + "=" * 76 + f"\n2. ĐỘ ỔN ĐỊNH & TƯƠNG ĐỒNG Ở K={BEST_K} (TRAIN)\n" + "=" * 76 + "\n" + comp_df.to_string(index=False))
 
-    # Kiểm tra tách sạch no_cu_record & cảnh báo nhóm mâu thuẫn với K-Means
     ct_tr = pd.crosstab(kp_tr_id, df.loc[tr_mask, "no_cu_record"])
     assert (ct_tr[1] > 0).sum() == 1 and int(ct_tr.loc[ct_tr[1] > 0, 0].iloc[0]) == 0
     ct_all = pd.crosstab(df["cluster_id"], df["no_cu_record"])
-    log(f"\n[Kiểm tra thiếu ẩn] Tách sạch 100% trên toàn bộ {len(df)} SV: {(ct_all[1] > 0).sum() == 1 and int(ct_all.loc[ct_all[1] > 0, 0].iloc[0]) == 0}")
+    add(f"\n[Kiểm tra thiếu ẩn] Tách sạch 100% trên toàn bộ {len(df)} SV: {(ct_all[1] > 0).sum() == 1 and int(ct_all.loc[ct_all[1] > 0, 0].iloc[0]) == 0}")
 
     safe_cids = [c for c in sorted(meta) if df.loc[tr_mask & (df["cluster_id"] == c), P.TARGET_BIN].mean() * 100 < train_base]
     blind = tr_mask & df["cluster_id"].isin(safe_cids) & (df["kmeans_cluster_id"] == 0)
     if blind.any():
-        log(f"[Lưu ý XAI/Luật kết hợp] {int(blind.sum())} SV train thuộc cụm an toàn (K-Prototypes) nhưng rơi vào C0 (K-Means), Dropout = {df.loc[blind, P.TARGET_BIN].mean()*100:.1f}%.")
+        add(f"[Lưu ý XAI/Luật kết hợp] {int(blind.sum())} SV train thuộc cụm an toàn (K-Prototypes) nhưng rơi vào C0 (K-Means), Dropout = {df.loc[blind, P.TARGET_BIN].mean()*100:.1f}%.")
 
-    # Độ ổn định qua splits (target chỉ xem trên train/val; test chỉ kiểm tra phân bổ kích thước cụm, không mở nhãn)
+    # Target chỉ xem trên train/val; test chỉ kiểm tra tỷ lệ kích thước cụm.
     stab_df = (df.groupby(["split", "cluster_id"]).size().reset_index(name="n")
                .assign(persona_name=lambda d: d["cluster_id"].map(lambda c: meta[c][0])))
     stab_df["pct_of_split"] = (stab_df["n"] / stab_df.groupby("split")["n"].transform("sum") * 100).round(1)
@@ -432,11 +411,11 @@ def main() -> None:
     stab_df = stab_df.merge(tv_drop, on=["split", "cluster_id"], how="left")
     stab_df = stab_df[["split", "cluster_id", "persona_name", "n", "pct_of_split", "dropout_pct"]]
     stab_df.to_csv(TAB_DIR / "cluster_stability_splits.csv", index=False, encoding="utf-8-sig")
-    log("\n" + "=" * 76 + "\n3. ĐỘ ỔN ĐỊNH PHÂN BỔ CỤM (TRAIN/VAL/TEST) & DROPOUT (TRAIN/VAL)\n" + "=" * 76)
-    log("Tỷ lệ kích thước cụm (%) trên từng tập (không dùng target):")
-    log(stab_df.pivot(index=["cluster_id", "persona_name"], columns="split", values="pct_of_split")[["train", "val", "test"]].to_string())
-    log("\nTỷ lệ Dropout (%) trên train vs val (giữ kín nhãn test theo Quy tắc 1):")
-    log(stab_df[stab_df["split"].isin(["train", "val"])].pivot(index=["cluster_id", "persona_name"], columns="split", values="dropout_pct")[["train", "val"]].to_string())
+    add("\n" + "=" * 76 + "\n3. ĐỘ ỔN ĐỊNH PHÂN BỔ CỤM (TRAIN/VAL/TEST) & DROPOUT (TRAIN/VAL)\n" + "=" * 76)
+    add("Tỷ lệ kích thước cụm (%) trên từng tập (không dùng target):")
+    add(stab_df.pivot(index=["cluster_id", "persona_name"], columns="split", values="pct_of_split")[["train", "val", "test"]].to_string())
+    add("\nTỷ lệ Dropout (%) trên train vs val (giữ kín nhãn test theo Quy tắc 1):")
+    add(stab_df[stab_df["split"].isin(["train", "val"])].pivot(index=["cluster_id", "persona_name"], columns="split", values="dropout_pct")[["train", "val"]].to_string())
 
     prof_df, cat_df = build_persona_tables(df, meta)
     prof_df.to_csv(TAB_DIR / "persona_profiles.csv", index=False, encoding="utf-8-sig")
@@ -444,31 +423,30 @@ def main() -> None:
     show = ["cluster_id", "persona_name", "n_train", "pct_train", "dropout_pct_train", "age_at_enrollment_mean",
             "admission_grade_mean", "cu1_credited_mean", "cu1_approved_mean", "cu1_grade_mean", "cu1_without_eval_mean",
             "cu2_approved_mean", "tuition_up_to_date_pct", "debtor_pct", "scholarship_holder_pct", "daytime_attendance_pct"]
-    log("\n" + "=" * 76 + f"\n4. HỒ SƠ {len(meta)} CHÂN DUNG (TRAIN)\n" + "=" * 76 + "\n" + prof_df[show].to_string(index=False))
-    log("\nPhân tách điểm bằng 0 (thiếu/chưa qua môn) vs trung bình khi grade > 0 (TRAIN):")
-    log(prof_df[["cluster_id", "cu1_grade_mean", "cu1_grade0_pct", "cu1_grade_pos_mean", "cu2_grade_mean", "cu2_grade0_pct", "cu2_grade_pos_mean"]].to_string(index=False))
-    log("\nTop danh mục đặc trưng:\n" + cat_df.to_string(index=False))
+    add("\n" + "=" * 76 + f"\n4. HỒ SƠ {len(meta)} CHÂN DUNG (TRAIN)\n" + "=" * 76 + "\n" + prof_df[show].to_string(index=False))
+    add("\nPhân tách điểm bằng 0 (thiếu/chưa qua môn) vs trung bình khi grade > 0 (TRAIN):")
+    add(prof_df[["cluster_id", "cu1_grade_mean", "cu1_grade0_pct", "cu1_grade_pos_mean", "cu2_grade_mean", "cu2_grade0_pct", "cu2_grade_pos_mean"]].to_string(index=False))
+    add("\nTop danh mục đặc trưng:\n" + cat_df.to_string(index=False))
 
-    # PCA 3D (fit trên train) & vẽ biểu đồ
     ohe = OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=0.02, sparse_output=False)
     X_pca_in = np.hstack([X_num_all, ohe.fit(df_tf.loc[tr_mask, NOM_COLS]).transform(df_tf[NOM_COLS]), df_tf[BIN_COLS].to_numpy(dtype=np.float64)])
     pca = PCA(n_components=3, random_state=P.SEED).fit(X_pca_in[tr_mask])
     plot_all(k_df, art["Z_complete"], {"kp_vs_km": pd.crosstab(kp_tr_id, km_tr_id), "kp_vs_hc": pd.crosstab(kp_tr_id, hc_tr_id)},
              df, meta, pca.transform(X_pca_in), pca.explained_variance_ratio_)
 
-    # Xuất file bàn giao
     df["feature_stage"] = "sem2"
     out_cols = [P.ID_COL, "split", "cluster_id", "persona_name", "kmeans_cluster_id", "no_cu_record", "feature_stage", P.TARGET_COL, P.TARGET_BIN]
     handoff = df[out_cols].sort_values(P.ID_COL).reset_index(drop=True)
     assert len(handoff) == len(df) and handoff[P.ID_COL].nunique() == len(df) and handoff["cluster_id"].isna().sum() == 0
     handoff.to_csv(CLUSTERS_OUT, index=False, encoding="utf-8-sig")
 
-    log("\n" + "=" * 76 + "\n5. BÀN GIAO CHO NGƯỜI 3, 4 & 5\n" + "=" * 76)
-    log(f"[OK] Đã lưu {CLUSTERS_OUT} ({len(handoff)} SV). Cụm rủi ro cao (> {train_base:.1f}%):")
+    add("\n" + "=" * 76 + "\n5. BÀN GIAO CHO NGƯỜI 3, 4 & 5\n" + "=" * 76)
+    add(f"[OK] Đã lưu {CLUSTERS_OUT} ({len(handoff)} SV). Cụm rủi ro cao (> {train_base:.1f}%):")
     for _, r in prof_df[prof_df["dropout_pct_train"] > train_base].iterrows():
-        log(f"   * cluster_id={int(r['cluster_id'])} ({r['persona_name']}): Dropout={r['dropout_pct_train']:.1f}% (n_train={int(r['n_train'])})")
-    log("-> Lưu ý: Người 4 KHÔNG đưa `cluster_id` làm feature cho CV 5-fold trên train (vì cụm fit trên toàn train & xếp theo y_train); chỉ dùng cho Người 3 & Người 5 ở mốc `sem2`.")
+        add(f"   * cluster_id={int(r['cluster_id'])} ({r['persona_name']}): Dropout={r['dropout_pct_train']:.1f}% (n_train={int(r['n_train'])})")
+    add("-> Lưu ý: Người 4 KHÔNG đưa `cluster_id` làm feature cho CV 5-fold trên train (vì cụm fit trên toàn train & xếp theo y_train); chỉ dùng cho Người 3 & Người 5 ở mốc `sem2`.")
     (OUT_DIR / "clustering_findings.txt").write_text("\n".join(lines), encoding="utf-8")
+    print(f"[clustering] OK (K={BEST_K}, {len(handoff)} SV) -> {CLUSTERS_OUT}, {OUT_DIR}")
 
 
 if __name__ == "__main__":

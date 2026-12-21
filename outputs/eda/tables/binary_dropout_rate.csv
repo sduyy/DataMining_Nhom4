@@ -1,0 +1,17 @@
+feature,value,n,dropout_%
+attendance,0,351,44.7
+attendance,1,2745,30.5
+displaced,0,1421,37.4
+displaced,1,1675,27.7
+special_needs,0,3059,32.1
+special_needs,1,37,37.8
+debtor,0,2760,28.2
+debtor,1,336,64.3
+tuition_up_to_date,0,368,87.0
+tuition_up_to_date,1,2728,24.7
+gender,0,1998,25.5
+gender,1,1098,44.3
+scholarship_holder,0,2319,38.8
+scholarship_holder,1,777,12.4
+international,0,3029,32.3
+international,1,67,26.9

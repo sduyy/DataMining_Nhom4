@@ -1,0 +1,7 @@
+moc,model,Recall_Dropout,MacroF1_binary,PR_AUC
+enroll,LogReg,0.685,0.729,0.726
+enroll,RF,0.643,0.735,0.729
+sem1,LogReg,0.822,0.833,0.852
+sem1,RF,0.746,0.821,0.838
+sem2,LogReg,0.836,0.847,0.883
+sem2,RF,0.793,0.84,0.872

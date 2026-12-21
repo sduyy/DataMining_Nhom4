@@ -1,0 +1,9 @@
+﻿target,stage_key,model,actual_0_pred_0,actual_0_pred_1,actual_1_pred_0,actual_1_pred_1,actual_Dropout__pred_Dropout,actual_Dropout__pred_Enrolled,actual_Dropout__pred_Graduate,actual_Enrolled__pred_Dropout,actual_Enrolled__pred_Enrolled,actual_Enrolled__pred_Graduate,actual_Graduate__pred_Dropout,actual_Graduate__pred_Enrolled,actual_Graduate__pred_Graduate
+binary,enroll_strict,XGBoost,322.0,129.0,74.0,139.0,,,,,,,,,
+binary,enroll_full,RandomForest,347.0,104.0,74.0,139.0,,,,,,,,,
+binary,sem1,LogReg,389.0,62.0,45.0,168.0,,,,,,,,,
+binary,sem2,XGBoost,404.0,47.0,41.0,172.0,,,,,,,,,
+multi,enroll_strict,LightGBM,,,,,115.0,46.0,52.0,28.0,55.0,36.0,70.0,68.0,194.0
+multi,enroll_full,XGBoost,,,,,125.0,43.0,45.0,21.0,59.0,39.0,49.0,81.0,202.0
+multi,sem1,LogReg,,,,,140.0,52.0,21.0,21.0,76.0,22.0,15.0,72.0,245.0
+multi,sem2,LogReg,,,,,147.0,51.0,15.0,17.0,82.0,20.0,10.0,62.0,260.0

@@ -1,21 +1,4 @@
-"""
-xai_error_analysis.py - Giải thích mô hình (XAI: SHAP & Permutation Importance),
-Phân tích lỗi (False Negative & nhiễu lớp Enrolled) và Xâu chuỗi khuyến nghị (Người 5 - Duy).
-=================================================================================================
-Chạy: python src/xai_error_analysis.py
-
-Đầu vào (từ Người 1, 2, 3, 4):
-  * data/processed/clean_full.csv, splits.csv, student_clusters.csv
-  * models/*.joblib & models/model_manifest.json (8 mô hình đã huấn luyện & chốt từ Người 4)
-  * reports/classification/tables/step4_predictions_{val,test}.csv
-
-Đầu ra (reports/xai/):
-  * tables/*.csv         : SHAP toàn cục (4 mốc + chi tiết one-hot sem1), Permutation Importance,
-                           đối chiếu SHAP vs Perm (đa cộng tuyến), phân tích FN theo cụm & cơ chế,
-                           nhiễu lớp Enrolled, 4 ca cá nhân, bảng xâu chuỗi khuyến nghị.
-  * 01..07_*.png         : 7 biểu đồ trực quan phục vụ báo cáo cuối kỳ.
-  * xai_findings.txt     : báo cáo tóm tắt toàn bộ số liệu XAI & phân tích lỗi.
-"""
+"""Giải thích mô hình (SHAP & Permutation Importance), phân tích lỗi False Negative / Enrolled và tổng hợp khuyến nghị."""
 from __future__ import annotations
 
 import json
@@ -26,6 +9,7 @@ from pathlib import Path
 import joblib
 import matplotlib
 matplotlib.use("Agg")
+from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -33,7 +17,7 @@ import seaborn as sns
 import shap
 from scipy.stats import spearmanr
 from sklearn.inspection import permutation_importance
-from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score
+from sklearn.metrics import average_precision_score
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -46,15 +30,12 @@ for _w in (FutureWarning, UserWarning):
     warnings.filterwarnings("ignore", category=_w)
 sns.set_theme(style="whitegrid", font_scale=0.92)
 
-# ----------------------------------------------------------------------------
-# 0. CẤU HÌNH & NHÃN HIỂN THỊ
-# ----------------------------------------------------------------------------
-OUT_DIR = P.ROOT / "reports" / "xai"
+OUT_DIR = P.ROOT / "outputs" / "xai"
 TAB_DIR = OUT_DIR / "tables"
 MODEL_DIR = P.ROOT / "models"
 CLUSTERS_PATH = P.PROC_DIR / "student_clusters.csv"
-PRED_TEST_PATH = P.ROOT / "reports" / "classification" / "tables" / "step4_predictions_test.csv"
-PRED_VAL_PATH = P.ROOT / "reports" / "classification" / "tables" / "step4_predictions_val.csv"
+PRED_TEST_PATH = P.ROOT / "outputs" / "classification" / "tables" / "step4_predictions_test.csv"
+PRED_VAL_PATH = P.ROOT / "outputs" / "classification" / "tables" / "step4_predictions_val.csv"
 
 BINARY_STAGES = ("enroll_strict", "enroll_full", "sem1", "sem2")
 STAGE_TITLES = {
@@ -173,9 +154,6 @@ def _map_onehot_to_raw(feature_names_out: list[str], feature_names_in: list[str]
     return groups
 
 
-# ----------------------------------------------------------------------------
-# 1. NẠP DỮ LIỆU, MÔ HÌNH & TÍNH SHAP + PERMUTATION IMPORTANCE
-# ----------------------------------------------------------------------------
 def load_stage_bundle_and_data(manifest_entry: dict) -> dict:
     """Nạp bundle .joblib + tập train/val/test đúng mốc thời gian và feature_set."""
     bundle = joblib.load(P.ROOT / manifest_entry["file"])
@@ -367,9 +345,6 @@ def compute_permutation_for_binary_stage(data: dict, n_repeats: int = 20) -> pd.
     return df
 
 
-# ----------------------------------------------------------------------------
-# 2. PHÂN TÍCH LỖI (FALSE NEGATIVE & NHIỄU LỚP ENROLLED) + CHỌN CA CÁ NHÂN
-# ----------------------------------------------------------------------------
 def run_error_and_enrolled_analysis(
     df_clean: pd.DataFrame,
     df_clusters: pd.DataFrame,
@@ -596,9 +571,6 @@ def select_local_cases(te: pd.DataFrame) -> list[dict]:
     return cases
 
 
-# ----------------------------------------------------------------------------
-# 3. XÂU CHUỖI KHUYẾN NGHỊ (PHÂN CỤM + LUẬT KẾT HỢP + SHAP + ERROR ANALYSIS)
-# ----------------------------------------------------------------------------
 def build_triangulation_playbook(fn_by_cluster_df: pd.DataFrame) -> pd.DataFrame:
     """Tổng hợp bảng liên kết 6 chân dung sinh viên với Luật kết hợp, SHAP, Recall TEST và hành động."""
     s1_y = fn_by_cluster_df[fn_by_cluster_df["setting"] == "sem1_yellow_0.36"].set_index("cluster_id")
@@ -654,9 +626,6 @@ def build_triangulation_playbook(fn_by_cluster_df: pd.DataFrame) -> pd.DataFrame
     return pd.DataFrame(rows)
 
 
-# ----------------------------------------------------------------------------
-# 4. VẼ 7 BIỂU ĐỒ BÁO CÁO
-# ----------------------------------------------------------------------------
 def _bar_color_from_direction(direction: str) -> str:
     if direction == "Tăng rủi ro Dropout":
         return COLOR_POS
@@ -688,7 +657,6 @@ def plot_01_shap_global_4stages(shap_results: dict[str, dict]) -> Path:
         ax.grid(axis="x", linestyle=":", alpha=0.6)
         ax.grid(axis="y", visible=False)
 
-    from matplotlib.patches import Patch
     legend_handles = [
         Patch(facecolor=COLOR_POS, label="Giá trị cao -> Tăng rủi ro Dropout (rho >= +0.15)"),
         Patch(facecolor=COLOR_NEG, label="Giá trị cao -> Giảm rủi ro Dropout (rho <= -0.15)"),
@@ -1044,9 +1012,6 @@ def plot_07_sem1_onehot_categories(detail_df: pd.DataFrame) -> Path:
     return p
 
 
-# ----------------------------------------------------------------------------
-# 5. XUẤT BÁO CÁO TÓM TẮT XAI_FINDINGS.TXT & CHẠY PIPELINE
-# ----------------------------------------------------------------------------
 def write_xai_findings(
     shap_results: dict[str, dict],
     cmp_df: pd.DataFrame,
@@ -1147,24 +1112,17 @@ def main() -> None:
     manifest = json.loads((MODEL_DIR / "model_manifest.json").read_text(encoding="utf-8"))
     bin_entries = {m["stage_key"]: m for m in manifest["models"] if m["target"] == "binary"}
 
-    print("=" * 84)
-    print("PHẦN 5 (DUY): XAI (SHAP & PERMUTATION IMPORTANCE) + PHÂN TÍCH LỖI + XÂU CHUỖI")
-    print("=" * 84)
-
-    # 1. Nạp 4 mô hình nhị phân & tính SHAP + Permutation Importance
     stage_data: dict[str, dict] = {}
     shap_results: dict[str, dict] = {}
     perm_frames: list[pd.DataFrame] = []
 
     for sk in BINARY_STAGES:
-        print(f"[1/4] Đang tính SHAP & Permutation Importance cho mốc '{sk}' ({bin_entries[sk]['model']}) ...")
         data = load_stage_bundle_and_data(bin_entries[sk])
         s_res = compute_shap_for_binary_stage(data)
         p_df = compute_permutation_for_binary_stage(data, n_repeats=20)
         stage_data[sk] = data
         shap_results[sk] = s_res
         perm_frames.append(p_df)
-        print(f"      -> OK (additivity_err={s_res['additivity_err']:.2e}, top1 SHAP={s_res['summary_df'].iloc[0]['feature']})")
 
     shap_global_df = pd.concat([shap_results[sk]["summary_df"] for sk in BINARY_STAGES], ignore_index=True)
     shap_global_df.to_csv(TAB_DIR / "shap_global_by_stage.csv", index=False, encoding="utf-8-sig")
@@ -1181,8 +1139,6 @@ def main() -> None:
     )
     cmp_df.to_csv(TAB_DIR / "shap_vs_permutation_comparison.csv", index=False, encoding="utf-8-sig")
 
-    # 2. Phân tích lỗi (False Negative + Nhiễu Enrolled)
-    print("[2/4] Đang phân tích lỗi False Negative theo cụm/cơ chế & nhiễu lớp Enrolled ...")
     df_clean = P.load_clean()
     df_clusters = pd.read_csv(
         CLUSTERS_PATH,
@@ -1201,8 +1157,6 @@ def main() -> None:
     playbook_df = build_triangulation_playbook(err["fn_by_cluster_df"])
     playbook_df.to_csv(TAB_DIR / "triangulation_playbook.csv", index=False, encoding="utf-8-sig")
 
-    # 3. Xuất 7 biểu đồ PNG
-    print("[3/4] Đang vẽ 7 biểu đồ SHAP & Phân tích lỗi ...")
     saved_charts = [
         plot_01_shap_global_4stages(shap_results),
         plot_02_shap_beeswarm_sem1_sem2(shap_results, stage_data),
@@ -1215,14 +1169,8 @@ def main() -> None:
     saved_charts.append(plot_06_enrolled_noise(err["te"], err["enrolled_df"], bin_entries["sem1"]["thresholds"]))
     saved_charts.append(plot_07_sem1_onehot_categories(shap_results["sem1"]["detail_df"]))
 
-    # 4. Xuất báo cáo tổng hợp text
-    print("[4/4] Đang xuất báo cáo xai_findings.txt ...")
     findings_path = write_xai_findings(shap_results, cmp_df, err, local_df, playbook_df, saved_charts)
-
-    print(f"\n[OK] Đã xuất {len(saved_charts)} biểu đồ PNG tại {OUT_DIR}")
-    print(f"[OK] Đã xuất 10 bảng CSV tại {TAB_DIR}")
-    print(f"[OK] Đã xuất báo cáo tóm tắt: {findings_path}")
-    print("[HOÀN THÀNH SCRIPT PHẦN 5 - XAI & PHÂN TÍCH LỖI]")
+    print(f"[xai] OK ({len(saved_charts)} PNG, 10 CSV) -> {findings_path.parent}")
 
 
 if __name__ == "__main__":

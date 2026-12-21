@@ -1,13 +1,4 @@
-"""
-association_rules.py - Khai phá Luật kết hợp (Class Association Rules -> Target=Dropout).
-=========================================================================================
-Chạy bằng .venv: .\\.venv\\Scripts\\python.exe src/association_rules.py
-
-Quy tắc chống rò rỉ dữ liệu:
-  * Mọi ngưỡng binning, gộp nhãn hiếm và khai phá luật CHỈ thực hiện trên tập TRAIN.
-  * Tập VAL chỉ dùng để áp lại ngưỡng từ TRAIN và kiểm chứng độ ổn định của luật.
-  * KHÔNG mở hoặc sử dụng tập TEST trong quá trình tìm/chọn luật.
-"""
+"""Khai phá luật kết hợp (FP-Growth / Apriori -> Target=Dropout) toàn cục & theo 3 cụm rủi ro cao (chỉ fit trên train, kiểm chứng val)."""
 from __future__ import annotations
 
 import json
@@ -38,10 +29,7 @@ COLOR_TRAIN = "#d1495b"
 COLOR_VAL = "#00798c"
 COLOR_BASE = "#4a4e69"
 
-# ----------------------------------------------------------------------------
-# 0. CẤU HÌNH & HẰNG SỐ
-# ----------------------------------------------------------------------------
-OUT_DIR = P.ROOT / "reports" / "association_rules"
+OUT_DIR = P.ROOT / "outputs" / "association_rules"
 TAB_DIR = OUT_DIR / "tables"
 CLUSTERS_PATH = P.PROC_DIR / "student_clusters.csv"
 
@@ -62,9 +50,6 @@ UNMAPPED_NOMINAL = (
 RARE_MIN_FREQ = 0.03
 
 
-# ----------------------------------------------------------------------------
-# 1. NẠP & GHÉP DỮ LIỆU (CHỈ TRẢ VỀ TRAIN & VAL)
-# ----------------------------------------------------------------------------
 def load_joined_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Nạp dữ liệu sạch và ghép 1-1 với nhãn cụm theo `student_id`.
@@ -88,9 +73,6 @@ def load_joined_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     return df_train, df_val
 
 
-# ----------------------------------------------------------------------------
-# 2. MA TRẬN GIAO DỊCH, KHAI PHÁ LUẬT & KIỂM CHỨNG TRÊN VAL
-# ----------------------------------------------------------------------------
 def build_transaction_matrix(item_df: pd.DataFrame, y_bin: pd.Series | None = None) -> pd.DataFrame:
     """Chuyển bảng các cột rời rạc (đã binning/gán nhãn) thành ma trận nhị phân bool cho FP-Growth."""
     clean_items = item_df.copy()
@@ -218,9 +200,6 @@ def validate_rules_on_val(rules_df: pd.DataFrame, tx_val: pd.DataFrame) -> pd.Da
     return out
 
 
-# ----------------------------------------------------------------------------
-# 3. CHỌN LỌC & RỜI RẠC HÓA BIẾN (BƯỚC 1 - CHỈ FIT NGƯỠNG TRÊN TRAIN)
-# ----------------------------------------------------------------------------
 def _tertile_cutoffs(series: pd.Series) -> list[float]:
     q33, q67 = series.quantile([0.33, 0.67]).tolist()
     return [round(float(q33), 2), round(float(q67), 2)]
@@ -356,9 +335,6 @@ def apply_binning(df: pd.DataFrame, spec: dict, stage: str = "full") -> pd.DataF
     return out
 
 
-# ----------------------------------------------------------------------------
-# 4. LỌC LUẬT THỪA & ĐỐI CHỨNG APRIORI VS FP-GROWTH (BƯỚC 2)
-# ----------------------------------------------------------------------------
 def prune_redundant_rules(rules_df: pd.DataFrame, min_conf_gain: float = 0.02) -> pd.DataFrame:
     """
     Loại bỏ luật dài X -> Dropout nếu tồn tại tập con thực sự S < X trong cùng bảng
@@ -582,9 +558,6 @@ def _build_validation_summary_row(
     }
 
 
-# ----------------------------------------------------------------------------
-# 5. KHAI PHÁ LUẬT ĐẶC THÙ 3 CỤM RỦI RO CAO & NHÓM RỦI RO ẨN (BƯỚC 3 & 4)
-# ----------------------------------------------------------------------------
 CLUSTER_MINING_CFG = {
     0: {"min_support": 0.10, "min_confidence": 0.95, "min_lift": 1.01, "max_len": 4, "min_conf_gain": 0.015},
     1: {"min_support": 0.10, "min_confidence": 0.70, "min_lift": 1.20, "max_len": 4, "min_conf_gain": 0.03},
@@ -736,9 +709,6 @@ def analyze_hidden_risk_group(
     return pd.DataFrame(rows)
 
 
-# ----------------------------------------------------------------------------
-# 6. TRỰC QUAN HÓA & XUẤT BÁO CÁO TÓM TẮT (BƯỚC 5)
-# ----------------------------------------------------------------------------
 _LABEL_REPLACEMENTS = (
     ("Over 23 years old", "Over 23"),
     ("Technological specialization diploma holders", "Tech diploma"),
@@ -1118,9 +1088,9 @@ def write_findings_report(
     lines.append("\n" + "=" * 80)
     lines.append("6. BÀN GIAO CHO NGƯỜI 4 (PHÂN LỚP) & NGƯỜI 5 (XAI + BÁO CÁO)")
     lines.append("=" * 80)
-    lines.append("- Bảng CSV: reports/association_rules/tables/{binning_spec.json, global_rules_full.csv, global_rules_early.csv, "
+    lines.append("- Bảng CSV: outputs/association_rules/tables/{binning_spec.json, global_rules_full.csv, global_rules_early.csv, "
                  "apriori_vs_fpgrowth_check.csv, cluster_high_risk_rules.csv, hidden_risk_c0_profile.csv, validation_summary.csv, dropout_profile_by_cluster.csv}")
-    lines.append("- Biểu đồ PNG: reports/association_rules/01..04_*.png")
+    lines.append("- Biểu đồ PNG: outputs/association_rules/01..04_*.png")
     lines.append("- Lưu ý Người 4 (Hào): KHÔNG đưa cluster_id hay các luật/bin ở trên vào feature huấn luyện mô hình phân lớp cảnh báo sớm.")
     lines.append("- Lưu ý Người 5 (Duy): Kết hợp bộ luật Global Early + 3 cụm rủi ro cao + nhóm gãy gánh kỳ 2 (23 SV) với biểu đồ SHAP & Error Analysis để viết khuyến nghị can thiệp theo từng giai đoạn.")
 
@@ -1129,31 +1099,20 @@ def write_findings_report(
     return out_path
 
 
-# ----------------------------------------------------------------------------
-# 7. CHẠY TOÀN BỘ PIPELINE LUẬT KẾT HỢP (BƯỚC 1 -> BƯỚC 5)
-# ----------------------------------------------------------------------------
 def main() -> None:
     TAB_DIR.mkdir(parents=True, exist_ok=True)
     df_train, df_val = load_joined_splits()
 
     tr_base = float(df_train[P.TARGET_BIN].mean())
     va_base = float(df_val[P.TARGET_BIN].mean())
-    print("=" * 80)
-    print("BƯỚC 1 -> BƯỚC 5: LUẬT KẾT HỢP TOÀN CỤC, 3 CỤM RỦI RO CAO, KIỂM CHỨNG & BÁO CÁO")
-    print("=" * 80)
-    print(f"Train: n={len(df_train)}, Dropout={int(df_train[P.TARGET_BIN].sum())} ({tr_base*100:.2f}%)")
-    print(f"Val  : n={len(df_val)}, Dropout={int(df_val[P.TARGET_BIN].sum())} ({va_base*100:.2f}%)")
 
-    # Bước 1: Fit ngưỡng CHỈ trên TRAIN, lưu binning_spec.json, transform train/val
     spec = fit_binning_spec(df_train)
-    spec_path = TAB_DIR / "binning_spec.json"
-    spec_path.write_text(json.dumps(spec, indent=2, ensure_ascii=False), encoding="utf-8")
+    (TAB_DIR / "binning_spec.json").write_text(json.dumps(spec, indent=2, ensure_ascii=False), encoding="utf-8")
 
     items_full_tr = apply_binning(df_train, spec, stage="full")
     items_full_va = apply_binning(df_val, spec, stage="full")
     items_early_tr = apply_binning(df_train, spec, stage="early")
     items_early_va = apply_binning(df_val, spec, stage="early")
-
     assert not any(c.startswith("sem2_") for c in items_early_tr.columns), "Early không được chứa cột sem2_*!"
 
     tx_full_tr = build_transaction_matrix(items_full_tr, df_train[P.TARGET_BIN])
@@ -1161,46 +1120,25 @@ def main() -> None:
     tx_early_tr = build_transaction_matrix(items_early_tr, df_train[P.TARGET_BIN])
     tx_early_va = build_transaction_matrix(items_early_va, df_val[P.TARGET_BIN])
 
-    print(f"\n[Bước 1] Ngưỡng binning lưu tại: {spec_path}")
-    print(f"Ma trận FULL : {tx_full_tr.shape[1] - 1} items | Ma trận EARLY: {tx_early_tr.shape[1] - 1} items")
-
-    # Bước 2: Khai phá Global Full & Global Early -> Prune redundant -> Validate on VAL
     summary_rows = []
 
     def _run_global(name: str, tx_tr: pd.DataFrame, tx_va: pd.DataFrame, min_conf: float, out_name: str) -> pd.DataFrame:
-        raw_rules = mine_dropout_rules(
-            tx_tr, min_support=0.03, min_confidence=min_conf, min_lift=1.2, max_len=4
-        )
+        raw_rules = mine_dropout_rules(tx_tr, min_support=0.03, min_confidence=min_conf, min_lift=1.2, max_len=4)
         pruned_rules = prune_redundant_rules(raw_rules, min_conf_gain=0.02)
-        val_rules = validate_rules_on_val(pruned_rules, tx_va)
-        val_rules = annotate_val_stability(val_rules, min_ant_val=10)
-
+        val_rules = annotate_val_stability(validate_rules_on_val(pruned_rules, tx_va), min_ant_val=10)
         out_df = _format_rules_for_csv(val_rules)
         out_df.to_csv(TAB_DIR / out_name, index=False, encoding="utf-8-sig")
         summary_rows.append(
             _build_validation_summary_row(name, len(df_train), tr_base, len(df_val), va_base, len(raw_rules), val_rules)
         )
-
-        n_robust = int(val_rules["robust_on_val"].sum())
-        pct_robust = (n_robust / len(val_rules) * 100) if len(val_rules) else 0.0
-        print(
-            f"[Bước 2 - {name}] Trước lọc thừa: {len(raw_rules)} -> Sau lọc thừa: {len(val_rules)} "
-            f"| Robust trên VAL: {n_robust}/{len(val_rules)} ({pct_robust:.1f}%)"
-        )
         return out_df
 
-    global_full_df = _run_global(
-        "Global Full (đến kỳ 2)", tx_full_tr, tx_full_va, min_conf=0.55, out_name="global_rules_full.csv"
-    )
-    global_early_df = _run_global(
-        "Global Early (nhập học + kỳ 1)", tx_early_tr, tx_early_va, min_conf=0.50, out_name="global_rules_early.csv"
-    )
+    global_full_df = _run_global("Global Full (đến kỳ 2)", tx_full_tr, tx_full_va, min_conf=0.55, out_name="global_rules_full.csv")
+    global_early_df = _run_global("Global Early (nhập học + kỳ 1)", tx_early_tr, tx_early_va, min_conf=0.50, out_name="global_rules_early.csv")
 
     cmp_df = verify_apriori_vs_fpgrowth(tx_early_tr, min_support=0.05, min_confidence=0.50, min_lift=1.2, max_len=4)
     cmp_df.to_csv(TAB_DIR / "apriori_vs_fpgrowth_check.csv", index=False, encoding="utf-8-sig")
-    print(f"[Bước 2 - Đối chứng Apriori vs FP-Growth] exact_rule_set_match = {bool(cmp_df['exact_rule_set_match'].all())}")
 
-    # Bước 3 & 4: Khai phá riêng 3 cụm rủi ro cao (0, 1, 2) + Nhóm rủi ro ẩn C0 + Tổng hợp kiểm chứng VAL
     cluster_rules_df, cluster_summaries = mine_high_risk_cluster_rules(df_train, df_val, items_full_tr, items_full_va)
     cluster_rules_df.to_csv(TAB_DIR / "cluster_high_risk_rules.csv", index=False, encoding="utf-8-sig")
 
@@ -1210,13 +1148,7 @@ def main() -> None:
     val_summary_df = pd.DataFrame(summary_rows + cluster_summaries)
     val_summary_df.to_csv(TAB_DIR / "validation_summary.csv", index=False, encoding="utf-8-sig")
 
-    print("\n[Bước 3 & 4 - Tổng hợp kiểm chứng trên tập VAL]:")
-    print(val_summary_df.to_string(index=False))
-
-    # Bước 5: Vẽ 4 biểu đồ & xuất association_findings.txt
-    dropout_profile_df = plot_all(
-        df_train, items_full_tr, global_full_df, global_early_df, cluster_rules_df, out_dir=OUT_DIR
-    )
+    dropout_profile_df = plot_all(df_train, items_full_tr, global_full_df, global_early_df, cluster_rules_df, out_dir=OUT_DIR)
     findings_path = write_findings_report(
         df_train=df_train,
         df_val=df_val,
@@ -1233,12 +1165,10 @@ def main() -> None:
         out_dir=OUT_DIR,
     )
 
-    pngs = sorted(OUT_DIR.glob("*.png"))
-    csvs = sorted(TAB_DIR.glob("*"))
-    print(f"\n[Bước 5] Đã xuất {len(pngs)} biểu đồ PNG tại {OUT_DIR}: {[p.name for p in pngs]}")
-    print(f"[Bước 5] Đã xuất {len(csvs)} bảng/spec tại {TAB_DIR}: {[p.name for p in csvs]}")
-    print(f"[Bước 5] Đã xuất báo cáo tóm tắt: {findings_path}")
-    print("\n[HOÀN THÀNH TOÀN BỘ PHẦN CỦA HUY - SẴN SÀNG CHUYỂN SANG PHẦN PHÂN LỚP CỦA HÀO]")
+    print(
+        f"[association_rules] OK (full={len(global_full_df)}, early={len(global_early_df)}, "
+        f"cluster={len(cluster_rules_df)}, apriori_match={bool(cmp_df['exact_rule_set_match'].all())}) -> {findings_path.parent}"
+    )
 
 
 if __name__ == "__main__":

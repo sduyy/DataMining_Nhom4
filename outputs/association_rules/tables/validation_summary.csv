@@ -1,0 +1,6 @@
+﻿scope,n_train,base_dropout_train_pct,n_val,base_dropout_val_pct,n_rules_raw,n_rules_pruned,n_robust_val,n_small_consistent_val,n_unstable_val,n_nosupport_val,pct_consistent_val,mean_conf_train,mean_conf_val,mean_abs_conf_gap
+Global Full (đến kỳ 2),3096,32.1,664,32.1,439,92,92,0,0,0,100.0,0.7142,0.7388,0.0555
+Global Early (nhập học + kỳ 1),3096,32.1,664,32.1,366,103,103,0,0,0,100.0,0.668,0.6932,0.0515
+Cluster 0 (Khủng hoảng học lực & tài chính sớm),433,93.3,95,92.6,385,51,44,0,7,0,86.3,0.9637,0.9603,0.0407
+Cluster 1 (Bỏ thi / vắng đánh giá nhiều môn),145,53.8,21,47.6,318,72,25,24,17,6,68.1,0.8035,0.6939,0.2795
+Cluster 2 (Animation thiếu dữ liệu môn học (enrolled=0)),123,45.5,35,31.4,12,10,6,0,4,0,60.0,0.6993,0.3668,0.3326

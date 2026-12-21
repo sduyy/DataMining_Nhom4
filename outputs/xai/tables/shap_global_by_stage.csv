@@ -1,0 +1,125 @@
+﻿stage_key,model,scale_unit,feature,feature_vi,feature_type,mean_abs_shap,mean_shap_dropout,mean_shap_non_dropout,spearman_val_vs_shap,direction,shap_share_pct,rank_shap
+enroll_strict,XGBoost,log-odds,age_at_enrollment,Tuổi khi nhập học,numeric,0.4633729303874923,0.13995912756569717,-0.16470944526514447,0.8680097899298725,Tăng rủi ro Dropout,18.44,1
+enroll_strict,XGBoost,log-odds,scholarship_holder,Có học bổng,binary,0.3847622545604336,0.1267022609255963,-0.14214973232632466,-0.7359475203873328,Giảm rủi ro Dropout,15.31,2
+enroll_strict,XGBoost,log-odds,course,Ngành học,nominal,0.28819321890364064,0.037152624548169096,-0.11748772357587141,,Danh mục đa nhãn,11.47,3
+enroll_strict,XGBoost,log-odds,gender,Giới tính (Nam=1),binary,0.23040742020358343,0.056451082946688914,-0.05801224546659812,0.8305892742566096,Tăng rủi ro Dropout,9.17,4
+enroll_strict,XGBoost,log-odds,application_mode,Phương thức xét tuyển,nominal,0.17901540116942768,0.0382811009092475,-0.015867679755713484,,Danh mục đa nhãn,7.12,5
+enroll_strict,XGBoost,log-odds,admission_grade,Điểm xét tuyển đầu vào,numeric,0.16525514434138733,-0.0029726044981010225,-0.034310749968660466,-0.7268580999525162,Giảm rủi ro Dropout,6.58,6
+enroll_strict,XGBoost,log-odds,mother_occupation,Nghề nghiệp mẹ,nominal,0.14814599558204977,0.023417290949979755,-0.06222408210400914,,Danh mục đa nhãn,5.9,7
+enroll_strict,XGBoost,log-odds,previous_qualification_grade,Điểm bậc học trước,numeric,0.11891561725768765,-0.025085973637528333,-0.039441460848346085,-0.3837185240986156,Giảm rủi ro Dropout,4.73,8
+enroll_strict,XGBoost,log-odds,unemployment_rate,Tỷ lệ thất nghiệp,numeric,0.08470856865355324,0.00119599309682129,-0.01620560302037721,0.8747942848846103,Tăng rủi ro Dropout,3.37,9
+enroll_strict,XGBoost,log-odds,mother_qualification,Học vấn mẹ,nominal,0.06842922322876879,-0.005490076199787157,-0.02726478915080271,,Danh mục đa nhãn,2.72,10
+enroll_strict,XGBoost,log-odds,father_occupation,Nghề nghiệp cha,nominal,0.05997608920107126,0.0019936474957536173,-0.014837041977346935,,Danh mục đa nhãn,2.39,11
+enroll_strict,XGBoost,log-odds,gdp,Tăng trưởng GDP,numeric,0.057554348094822946,-0.007383274727177417,-0.013016139491003817,-0.5300393834092512,Giảm rủi ro Dropout,2.29,12
+enroll_strict,XGBoost,log-odds,displaced,SV xa nhà (=1),binary,0.0493960375252393,-0.005815373670239823,0.0003988091594347536,0.8603349536292794,Tăng rủi ro Dropout,1.97,13
+enroll_strict,XGBoost,log-odds,previous_qualification,Bậc học trước,nominal,0.04224708805937903,0.00995025957252463,-0.01224899455954521,,Danh mục đa nhãn,1.68,14
+enroll_strict,XGBoost,log-odds,attendance,Học ban ngày (=1),binary,0.03628639036969068,0.0020536743301216146,0.0025748634770793423,0.5418114903570345,Tăng rủi ro Dropout,1.44,15
+enroll_strict,XGBoost,log-odds,inflation_rate,Tỷ lệ lạm phát,numeric,0.033138153305073324,-0.00399461969878894,-0.008243962173557173,0.33484441303763846,Tăng rủi ro Dropout,1.32,16
+enroll_strict,XGBoost,log-odds,father_qualification,Học vấn cha,nominal,0.03128934450866387,-0.002921594631050778,-0.006376126803498521,,Danh mục đa nhãn,1.25,17
+enroll_strict,XGBoost,log-odds,marital_status,Tình trạng hôn nhân,nominal,0.02937032648639933,-0.0023492611944675446,0.005137003114665889,,Danh mục đa nhãn,1.17,18
+enroll_strict,XGBoost,log-odds,application_order,Thứ tự nguyện vọng,numeric,0.029017081680912413,-0.0009168539389731808,-0.0017545856026924336,0.6155332418580552,Tăng rủi ro Dropout,1.15,19
+enroll_strict,XGBoost,log-odds,nationality,Quốc tịch,nominal,0.0057243697359348495,-0.004106614524249901,-0.0029198948027311304,,Danh mục đa nhãn,0.23,20
+enroll_strict,XGBoost,log-odds,special_needs,Nhu cầu đặc biệt,binary,0.0053047758535165,-0.0011954266619496922,-0.0008427889972714554,0.17689874958492327,Tăng rủi ro Dropout,0.21,21
+enroll_strict,XGBoost,log-odds,international,SV quốc tế,binary,0.0021787094380878364,-0.0007720674758262172,-0.00044342727848083944,-0.2887690366229365,Giảm rủi ro Dropout,0.09,22
+enroll_full,RandomForest,probability,tuition_up_to_date,Đóng học phí đúng hạn,binary,0.08580290717213404,0.0494752887370648,-0.050365114228778395,-0.566852188013021,Giảm rủi ro Dropout,20.01,1
+enroll_full,RandomForest,probability,age_at_enrollment,Tuổi khi nhập học,numeric,0.06200093631987641,0.017155412385925654,-0.019845271214131446,0.8180709818442815,Tăng rủi ro Dropout,14.46,2
+enroll_full,RandomForest,probability,scholarship_holder,Có học bổng,binary,0.05597358543636772,0.02124421520244139,-0.015276446786252581,-0.7359475203873328,Giảm rủi ro Dropout,13.06,3
+enroll_full,RandomForest,probability,gender,Giới tính (Nam=1),binary,0.038888804593535664,0.008097483764899367,-0.009365297933987864,0.8305892742566096,Tăng rủi ro Dropout,9.07,4
+enroll_full,RandomForest,probability,application_mode,Phương thức xét tuyển,nominal,0.03373162674912717,0.00693532215145095,-0.003949667628495596,,Danh mục đa nhãn,7.87,5
+enroll_full,RandomForest,probability,debtor,Đang nợ học phí,binary,0.02746525752759449,0.01032091221036221,-0.006601924821938899,0.5900950426479366,Tăng rủi ro Dropout,6.41,6
+enroll_full,RandomForest,probability,course,Ngành học,nominal,0.018978310358325635,0.001552097010189681,-0.007018155323490597,,Danh mục đa nhãn,4.43,7
+enroll_full,RandomForest,probability,admission_grade,Điểm xét tuyển đầu vào,numeric,0.017853245067164705,-0.0029725905591643557,-0.005388024126600632,-0.897153461908996,Giảm rủi ro Dropout,4.16,8
+enroll_full,RandomForest,probability,previous_qualification_grade,Điểm bậc học trước,numeric,0.01491291720150237,9.791257248032314e-05,-0.004760253838509651,-0.5860863700822264,Giảm rủi ro Dropout,3.48,9
+enroll_full,RandomForest,probability,mother_occupation,Nghề nghiệp mẹ,nominal,0.014500285174060452,-0.0004580561063347662,-0.005116317873191064,,Danh mục đa nhãn,3.38,10
+enroll_full,RandomForest,probability,previous_qualification,Bậc học trước,nominal,0.008330418030036384,0.0008003140147519666,-0.0034051113341677314,,Danh mục đa nhãn,1.94,11
+enroll_full,RandomForest,probability,gdp,Tăng trưởng GDP,numeric,0.008078301669695111,-0.0009799256927292119,-0.0017398229528433524,-0.6489920388742243,Giảm rủi ro Dropout,1.88,12
+enroll_full,RandomForest,probability,father_occupation,Nghề nghiệp cha,nominal,0.007800227959191089,-0.0013265862554444386,-0.003013668432692203,,Danh mục đa nhãn,1.82,13
+enroll_full,RandomForest,probability,mother_qualification,Học vấn mẹ,nominal,0.006740431489324555,-0.0019514829762133493,-0.0037061218101543474,,Danh mục đa nhãn,1.57,14
+enroll_full,RandomForest,probability,unemployment_rate,Tỷ lệ thất nghiệp,numeric,0.005857754582564494,-0.0007485543479297093,-0.0018382739322243785,0.5786287511525906,Tăng rủi ro Dropout,1.37,15
+enroll_full,RandomForest,probability,inflation_rate,Tỷ lệ lạm phát,numeric,0.005600937813559738,-0.0017205579805545212,-0.0017574914738747059,0.7895707382809494,Tăng rủi ro Dropout,1.31,16
+enroll_full,RandomForest,probability,father_qualification,Học vấn cha,nominal,0.004625918035972868,-0.001819907838301035,-0.0015535286654900706,,Danh mục đa nhãn,1.08,17
+enroll_full,RandomForest,probability,displaced,SV xa nhà (=1),binary,0.00435651506497788,-0.0015229918575981032,-0.0013474439584389695,0.7179897753297779,Tăng rủi ro Dropout,1.02,18
+enroll_full,RandomForest,probability,application_order,Thứ tự nguyện vọng,numeric,0.0026673380925594952,-0.0005681137037312936,-0.0010426441126847714,-0.21865221691777345,Giảm rủi ro Dropout,0.62,19
+enroll_full,RandomForest,probability,marital_status,Tình trạng hôn nhân,nominal,0.002122566986451551,-0.0002889407335884678,-0.00016556907836600023,,Danh mục đa nhãn,0.5,20
+enroll_full,RandomForest,probability,attendance,Học ban ngày (=1),binary,0.0013576314741334105,2.819556610286978e-06,-0.00011444900498146026,0.4399369148806823,Tăng rủi ro Dropout,0.32,21
+enroll_full,RandomForest,probability,nationality,Quốc tịch,nominal,0.00044819362082317433,3.1123502475895867e-06,-0.00011326210239475432,,Danh mục đa nhãn,0.1,22
+enroll_full,RandomForest,probability,international,SV quốc tế,binary,0.00038440482668890524,2.6486184815737164e-05,-2.6957783726586297e-05,-0.2279750693026963,Giảm rủi ro Dropout,0.09,23
+enroll_full,RandomForest,probability,special_needs,Nhu cầu đặc biệt,binary,0.00022780356276290285,-7.358053532285265e-05,-0.0001011450264025789,0.17689874233384212,Tăng rủi ro Dropout,0.05,24
+sem1,LogReg,log-odds,cu1_approved,Số môn đậu kỳ 1,numeric,1.521525529029681,1.550372200539944,-0.7207909537123436,-1.0,Giảm rủi ro Dropout,26.49,1
+sem1,LogReg,log-odds,cu1_enrolled,Số môn đăng ký kỳ 1,numeric,0.4676385390355654,-0.189586811920292,0.1054824825325489,1.0,Tăng rủi ro Dropout,8.14,2
+sem1,LogReg,log-odds,tuition_up_to_date,Đóng học phí đúng hạn,binary,0.4606726619584006,0.45615874400905604,-0.2054320296124804,-1.0,Giảm rủi ro Dropout,8.02,3
+sem1,LogReg,log-odds,course,Ngành học,nominal,0.33374053231927653,0.07341123284510644,-0.017526651686168345,,Danh mục đa nhãn,5.81,4
+sem1,LogReg,log-odds,cu1_credited,Số môn miễn giảm kỳ 1,numeric,0.2849326452626519,-0.08592597440775994,0.013611879738381894,1.0,Tăng rủi ro Dropout,4.96,5
+sem1,LogReg,log-odds,unemployment_rate,Tỷ lệ thất nghiệp,numeric,0.2760067692627263,0.008026845456340588,-0.012803971451766214,1.0,Tăng rủi ro Dropout,4.8,6
+sem1,LogReg,log-odds,gender,Giới tính (Nam=1),binary,0.21905466878815533,0.07723452484780681,-0.03381795252820726,1.0,Tăng rủi ro Dropout,3.81,7
+sem1,LogReg,log-odds,father_occupation,Nghề nghiệp cha,nominal,0.21536102640601593,0.0214058127348863,-0.022788480826983787,,Danh mục đa nhãn,3.75,8
+sem1,LogReg,log-odds,mother_occupation,Nghề nghiệp mẹ,nominal,0.21050715100622494,0.02137058797235456,-0.006507570741244227,,Danh mục đa nhãn,3.66,9
+sem1,LogReg,log-odds,displaced,SV xa nhà (=1),binary,0.2076244713625375,-0.02605128430116416,0.022306673097999268,0.9999999999999998,Tăng rủi ro Dropout,3.61,10
+sem1,LogReg,log-odds,age_at_enrollment,Tuổi khi nhập học,numeric,0.2040155591849265,0.09587178041807802,-0.05421578629100303,1.0,Tăng rủi ro Dropout,3.55,11
+sem1,LogReg,log-odds,scholarship_holder,Có học bổng,binary,0.18952888860575923,0.09038763306050192,-0.031698133403066125,-1.0,Giảm rủi ro Dropout,3.3,12
+sem1,LogReg,log-odds,mother_qualification,Học vấn mẹ,nominal,0.18043948244880684,0.02103697250163859,-0.03880136209878767,,Danh mục đa nhãn,3.14,13
+sem1,LogReg,log-odds,cu1_grade,Điểm TB kỳ 1,numeric,0.16560595358645672,0.1532351468278675,-0.08334613371370028,-1.0,Giảm rủi ro Dropout,2.88,14
+sem1,LogReg,log-odds,application_mode,Phương thức xét tuyển,nominal,0.15268556234906247,0.054265971323918714,0.005177367362421574,,Danh mục đa nhãn,2.66,15
+sem1,LogReg,log-odds,debtor,Đang nợ học phí,binary,0.14995494989793776,0.09195910909191676,-0.017048731675292684,1.0,Tăng rủi ro Dropout,2.61,16
+sem1,LogReg,log-odds,father_qualification,Học vấn cha,nominal,0.06627692725145529,0.009759726388433433,-0.01458383832415643,,Danh mục đa nhãn,1.15,17
+sem1,LogReg,log-odds,marital_status,Tình trạng hôn nhân,nominal,0.06361284190947236,-0.016460899860072833,0.010862983309817432,,Danh mục đa nhãn,1.11,18
+sem1,LogReg,log-odds,cu1_without_eval,Số môn không đánh giá kỳ 1,numeric,0.05550973321396564,-0.003050376711639448,0.009451361956732015,-1.0,Giảm rủi ro Dropout,0.97,19
+sem1,LogReg,log-odds,cu1_evaluations,Số lượt đánh giá kỳ 1,numeric,0.05403431145720647,0.012047512852032552,-0.00701958992672065,-1.0,Giảm rủi ro Dropout,0.94,20
+sem1,LogReg,log-odds,application_order,Thứ tự nguyện vọng,numeric,0.05113470703067977,-0.00028230292009081474,0.0025903196117483397,1.0,Tăng rủi ro Dropout,0.89,21
+sem1,LogReg,log-odds,previous_qualification,Bậc học trước,nominal,0.0452633047857966,-0.002613345346078003,-0.00756120045176875,,Danh mục đa nhãn,0.79,22
+sem1,LogReg,log-odds,attendance,Học ban ngày (=1),binary,0.03631020116416573,-0.0033097912908832757,0.002488080181260443,1.0,Tăng rủi ro Dropout,0.63,23
+sem1,LogReg,log-odds,admission_grade,Điểm xét tuyển đầu vào,numeric,0.036309198911142856,0.004047263169676646,-0.002814518981748322,-1.0,Giảm rủi ro Dropout,0.63,24
+sem1,LogReg,log-odds,inflation_rate,Tỷ lệ lạm phát,numeric,0.035037872892255455,9.501729399661063e-05,-0.0010318892013302986,-1.0,Giảm rủi ro Dropout,0.61,25
+sem1,LogReg,log-odds,gdp,Tăng trưởng GDP,numeric,0.01956738704923335,-0.0009123632488755939,-0.00032810953930988466,1.0,Tăng rủi ro Dropout,0.34,26
+sem1,LogReg,log-odds,nationality,Quốc tịch,nominal,0.01563183604141521,-0.0020818891591398775,-0.002291035084293642,,Danh mục đa nhãn,0.27,27
+sem1,LogReg,log-odds,previous_qualification_grade,Điểm bậc học trước,numeric,0.014742313333271632,-0.003421522576547961,-0.0006606587809756178,1.0,Tăng rủi ro Dropout,0.26,28
+sem1,LogReg,log-odds,international,SV quốc tế,binary,0.007560303740298227,-0.0010069011954213487,-0.001108054170415384,-1.0,Giảm rủi ro Dropout,0.13,29
+sem1,LogReg,log-odds,special_needs,Nhu cầu đặc biệt,binary,0.003888868467741059,-0.00044783306986083643,-0.00015114606415529792,0.9999999999999998,Tăng rủi ro Dropout,0.07,30
+sem2,XGBoost,log-odds,approval_rate_2,Tỷ lệ đậu kỳ 2,numeric,0.8596023983836311,0.6451810477287815,-0.6152947002659426,-0.9359963064991804,Giảm rủi ro Dropout,18.91,1
+sem2,XGBoost,log-odds,approval_rate_1,Tỷ lệ đậu kỳ 1,numeric,0.41380327002493195,0.27970347618203206,-0.22026246891846413,-0.8197922045623465,Giảm rủi ro Dropout,9.1,2
+sem2,XGBoost,log-odds,tuition_up_to_date,Đóng học phí đúng hạn,binary,0.40602996451667994,0.37064477738360285,-0.1815503690631321,-0.566852188013021,Giảm rủi ro Dropout,8.93,3
+sem2,XGBoost,log-odds,cu2_approved,Số môn đậu kỳ 2,numeric,0.2707629007673388,0.20344878278482495,-0.20116169490498345,-0.9666274134845204,Giảm rủi ro Dropout,5.96,4
+sem2,XGBoost,log-odds,sem2_zero_approved,Đậu 0 môn kỳ 2 (có ĐK),binary,0.2500634682308658,0.14401608967865018,-0.16510715928680353,0.627036877549339,Tăng rủi ro Dropout,5.5,5
+sem2,XGBoost,log-odds,course,Ngành học,nominal,0.208191907522216,0.020782991649392783,-0.05029577249248084,,Danh mục đa nhãn,4.58,6
+sem2,XGBoost,log-odds,age_at_enrollment,Tuổi khi nhập học,numeric,0.14063180239411094,0.05700664246725924,-0.039542020676438666,0.6968326164794636,Tăng rủi ro Dropout,3.09,7
+sem2,XGBoost,log-odds,delta_approval_2_1,Biến thiên tỷ lệ đậu (K2-K1),numeric,0.1387276717672736,0.033296434169399064,-0.04633048572887288,-0.5757935459965886,Giảm rủi ro Dropout,3.05,8
+sem2,XGBoost,log-odds,admission_grade,Điểm xét tuyển đầu vào,numeric,0.13414041931721304,-0.014607625690446248,-0.011822838353781968,0.3501580817497936,Tăng rủi ro Dropout,2.95,9
+sem2,XGBoost,log-odds,displaced,SV xa nhà (=1),binary,0.1212610391835424,-0.015577863796915807,0.0027869213930023485,0.8603349536292794,Tăng rủi ro Dropout,2.67,10
+sem2,XGBoost,log-odds,unemployment_rate,Tỷ lệ thất nghiệp,numeric,0.11842697278565954,0.00483513484269538,-0.00886447063428835,0.9321758957940504,Tăng rủi ro Dropout,2.6,11
+sem2,XGBoost,log-odds,mother_occupation,Nghề nghiệp mẹ,nominal,0.11648205735957207,0.005498734599869139,-0.03885711607864765,,Danh mục đa nhãn,2.56,12
+sem2,XGBoost,log-odds,debtor,Đang nợ học phí,binary,0.11239025302663311,0.05772523219509164,-0.01551247850688228,0.5900950426479366,Tăng rủi ro Dropout,2.47,13
+sem2,XGBoost,log-odds,gender,Giới tính (Nam=1),binary,0.10379141914245886,0.0194416147669856,-0.028658548354516075,0.8305892742566096,Tăng rủi ro Dropout,2.28,14
+sem2,XGBoost,log-odds,father_occupation,Nghề nghiệp cha,nominal,0.1006561381986848,-0.006694515694551467,-0.026247249457181356,,Danh mục đa nhãn,2.21,15
+sem2,XGBoost,log-odds,scholarship_holder,Có học bổng,binary,0.09222513246237783,0.03441456152659626,-0.03422059999683876,-0.7359475203873328,Giảm rủi ro Dropout,2.03,16
+sem2,XGBoost,log-odds,cu1_grade,Điểm TB kỳ 1,numeric,0.07923810300415053,0.010238231975473727,-0.04702938173957837,-0.7439679483533932,Giảm rủi ro Dropout,1.74,17
+sem2,XGBoost,log-odds,cu2_grade,Điểm TB kỳ 2,numeric,0.07388303202334287,0.060740760123103574,-0.018608821965877934,-0.6656808689276342,Giảm rủi ro Dropout,1.62,18
+sem2,XGBoost,log-odds,gdp,Tăng trưởng GDP,numeric,0.06479156591459802,0.008545685966144984,-0.007887287512785567,0.10766768175216157,Phi tuyến / yếu,1.43,19
+sem2,XGBoost,log-odds,total_approved_12,Tổng số môn đậu 2 kỳ,numeric,0.06135372170306748,0.041063799364590675,-0.04659293465429355,-0.9236760082507146,Giảm rủi ro Dropout,1.35,20
+sem2,XGBoost,log-odds,eval_per_enrolled_2,Lượt thi / môn đăng ký kỳ 2,numeric,0.061190413234419476,0.021680045720439037,0.007311141867363028,-0.617707918798782,Giảm rủi ro Dropout,1.35,21
+sem2,XGBoost,log-odds,mother_qualification,Học vấn mẹ,nominal,0.05867799746183993,0.0020199388297309686,-0.012798675199394463,,Danh mục đa nhãn,1.29,22
+sem2,XGBoost,log-odds,previous_qualification_grade,Điểm bậc học trước,numeric,0.05774975869407862,0.006601875023331555,-0.013519291196688555,-0.7642538167887392,Giảm rủi ro Dropout,1.27,23
+sem2,XGBoost,log-odds,grade_diff_adm_prev,Chênh điểm ĐH - bậc trước,numeric,0.05531302978935461,-0.01778033066610915,-0.01861425234828797,-0.011921359118860733,Phi tuyến / yếu,1.22,24
+sem2,XGBoost,log-odds,delta_grade_2_1,Biến thiên điểm TB (K2-K1),numeric,0.04920384541703725,0.006168974062019058,-0.014952207023010458,-0.324178338548269,Giảm rủi ro Dropout,1.08,25
+sem2,XGBoost,log-odds,cu2_evaluations,Số lượt đánh giá kỳ 2,numeric,0.04500158277860245,0.015574473346869937,-0.02399658826577318,-0.12138353218023713,Phi tuyến / yếu,0.99,26
+sem2,XGBoost,log-odds,application_mode,Phương thức xét tuyển,nominal,0.04333197752102166,0.004811998896143386,-0.005642196349386629,,Danh mục đa nhãn,0.95,27
+sem2,XGBoost,log-odds,eval_per_enrolled_1,Lượt thi / môn đăng ký kỳ 1,numeric,0.03202737210436264,-0.0033649664867927316,-0.001755102154898959,-0.525027983994475,Giảm rủi ro Dropout,0.7,28
+sem2,XGBoost,log-odds,application_order,Thứ tự nguyện vọng,numeric,0.030900780651265166,-0.002514872888331039,-0.005269500402684123,0.5876195627886899,Tăng rủi ro Dropout,0.68,29
+sem2,XGBoost,log-odds,cu1_credited,Số môn miễn giảm kỳ 1,numeric,0.02705873140864669,-0.010749922365719724,-0.009803522936277042,0.5385002062544966,Tăng rủi ro Dropout,0.6,30
+sem2,XGBoost,log-odds,cu1_evaluations,Số lượt đánh giá kỳ 1,numeric,0.02682459431994778,-0.005602432836826559,-0.0029346331945096994,-0.5223260903246726,Giảm rủi ro Dropout,0.59,31
+sem2,XGBoost,log-odds,father_qualification,Học vấn cha,nominal,0.02576846718053626,-0.0030867738387997793,-0.00938356972311519,,Danh mục đa nhãn,0.57,32
+sem2,XGBoost,log-odds,cu1_enrolled,Số môn đăng ký kỳ 1,numeric,0.025740646502702268,0.012787227368281778,0.0009297272909335593,0.07683764090170579,Phi tuyến / yếu,0.57,33
+sem2,XGBoost,log-odds,cu2_enrolled,Số môn đăng ký kỳ 2,numeric,0.02545762911273436,0.0021936948500801,0.004754120935716908,0.52839702593056,Tăng rủi ro Dropout,0.56,34
+sem2,XGBoost,log-odds,inflation_rate,Tỷ lệ lạm phát,numeric,0.023606708083503056,-0.007377915151041229,-0.006104079818176498,0.4305174822064659,Tăng rủi ro Dropout,0.52,35
+sem2,XGBoost,log-odds,cu1_approved,Số môn đậu kỳ 1,numeric,0.02206747272526649,0.0103358554977928,-0.011692835953362294,-0.8332333852868328,Giảm rủi ro Dropout,0.49,36
+sem2,XGBoost,log-odds,cu1_without_eval,Số môn không đánh giá kỳ 1,numeric,0.016189013105145297,-0.0002599761525099056,-0.006225969290315378,0.3535154139870909,Tăng rủi ro Dropout,0.36,37
+sem2,XGBoost,log-odds,cu2_credited,Số môn miễn giảm kỳ 2,numeric,0.014226975023055012,-0.00312990121797007,-0.006821522786810647,0.4006093873157132,Tăng rủi ro Dropout,0.31,38
+sem2,XGBoost,log-odds,previous_qualification,Bậc học trước,nominal,0.013157559336613337,0.0011112195223202588,-0.004768110653736573,,Danh mục đa nhãn,0.29,39
+sem2,XGBoost,log-odds,is_mature_23plus,Tuổi > 23 (=1),binary,0.010295312340772453,0.0031966927107161197,-0.002921460840144833,0.7888568572274729,Tăng rủi ro Dropout,0.23,40
+sem2,XGBoost,log-odds,marital_status,Tình trạng hôn nhân,nominal,0.008305495788174239,-0.0013589385154705162,0.0019624152868942765,,Danh mục đa nhãn,0.18,41
+sem2,XGBoost,log-odds,no_cu_record_1,Không có bản ghi môn kỳ 1,binary,0.0030747940692824804,0.0013118453609140615,0.00020058807194699635,-0.31002616310524894,Giảm rủi ro Dropout,0.07,42
+sem2,XGBoost,log-odds,sem1_zero_approved,Đậu 0 môn kỳ 1 (có ĐK),binary,0.0026316312073340013,0.002490179701910481,-0.0010468389979226024,0.5450635559964541,Tăng rủi ro Dropout,0.06,43
+sem2,XGBoost,log-odds,attendance,Học ban ngày (=1),binary,0.0015880213552052912,-0.00035931369409450447,-0.00032387179173601425,-0.39907341537191837,Giảm rủi ro Dropout,0.03,44
+sem2,XGBoost,log-odds,nationality,Quốc tịch,nominal,0.0004927334518240048,-6.476162221340654e-05,-9.452638117841211e-05,,Danh mục đa nhãn,0.01,45
+sem2,XGBoost,log-odds,cu2_without_eval,Số môn không đánh giá kỳ 2,numeric,0.00037503812417120767,-0.000379174300998246,-2.3785529624254643e-05,-0.0897414357220635,Phi tuyến / yếu,0.01,46
+sem2,XGBoost,log-odds,special_needs,Nhu cầu đặc biệt,binary,0.0,0.0,0.0,,Không đổi,0.0,47
+sem2,XGBoost,log-odds,international,SV quốc tế,binary,0.0,0.0,0.0,,Không đổi,0.0,48

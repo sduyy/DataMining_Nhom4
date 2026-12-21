@@ -1,0 +1,13 @@
+﻿stage_key,model,operating_point,frozen_threshold,test_recall_dropout,test_precision_dropout,test_f1_dropout,test_f2_dropout,test_macro_f1,alert_rate_pct,n_alert_test
+enroll_strict,XGBoost,default_0.50,0.5,0.6526,0.5187,0.578,0.6205,0.6691,40.4,268
+enroll_strict,XGBoost,f2_optimal,0.22,0.9014,0.3951,0.5494,0.7175,0.5243,73.2,486
+enroll_strict,XGBoost,recall_85_target,0.3,0.8779,0.4359,0.5826,0.7299,0.5959,64.6,429
+enroll_full,RandomForest,default_0.50,0.5,0.6526,0.572,0.6096,0.6347,0.7028,36.6,243
+enroll_full,RandomForest,f2_optimal,0.24,0.9437,0.3851,0.5469,0.7314,0.4927,78.6,522
+enroll_full,RandomForest,recall_85_target,0.3,0.9014,0.4364,0.5881,0.743,0.5948,66.3,440
+sem1,LogReg,default_0.50,0.5,0.7887,0.7304,0.7585,0.7763,0.8188,34.6,230
+sem1,LogReg,f2_optimal,0.39,0.8404,0.6486,0.7321,0.7934,0.788,41.6,276
+sem1,LogReg,recall_85_target,0.36,0.8592,0.6332,0.7291,0.8019,0.7822,43.5,289
+sem2,XGBoost,default_0.50,0.5,0.8075,0.7854,0.7963,0.803,0.849,33.0,219
+sem2,XGBoost,f2_optimal,0.31,0.8638,0.6643,0.751,0.8149,0.8027,41.7,277
+sem2,XGBoost,recall_85_target,0.44,0.8169,0.7373,0.7751,0.7996,0.8301,35.5,236

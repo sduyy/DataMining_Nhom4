@@ -1,13 +1,4 @@
-"""
-classification.py - Phân lớp & Thực nghiệm cảnh báo sớm nguy cơ sinh viên bỏ học (Hào).
-=========================================================================================
-Chạy bằng .venv: .\\.venv\\Scripts\\python.exe src/classification.py
-
-Quy tắc chống rò rỉ dữ liệu:
-  * Mọi tiền xử lý (OneHot, StandardScaler, OrdinalEncoder) nằm trong Pipeline và CHỈ fit trên TRAIN.
-  * KHÔNG dùng `cluster_id` làm feature (vì cụm dùng dữ liệu `sem2` và fit trên toàn `train`).
-  * Tập `test` được khóa kín hoàn toàn ở Bước 1..3; chỉ đánh giá 1 lần duy nhất ở Bước 4.
-"""
+"""Phân lớp & thực nghiệm cảnh báo sớm nguy cơ bỏ học (5 bước: baseline, ablation, tuning, test, xuất model)."""
 from __future__ import annotations
 
 import argparse
@@ -58,10 +49,7 @@ for _w in (FutureWarning, UserWarning):
     warnings.filterwarnings("ignore", category=_w)
 sns.set_theme(style="whitegrid", font_scale=0.92)
 
-# ----------------------------------------------------------------------------
-# 0. CẤU HÌNH & HẰNG SỐ
-# ----------------------------------------------------------------------------
-OUT_DIR = P.ROOT / "reports" / "classification"
+OUT_DIR = P.ROOT / "outputs" / "classification"
 TAB_DIR = OUT_DIR / "tables"
 MODEL_DIR = P.ROOT / "models"
 
@@ -102,9 +90,6 @@ METRIC_KEYS = (
 )
 
 
-# ----------------------------------------------------------------------------
-# 1. ĐỘ ĐO ĐÁNH GIÁ & KHỞI TẠO 5 MÔ HÌNH BASELINE
-# ----------------------------------------------------------------------------
 def compute_metrics(y_true, y_pred, dropout_proba: np.ndarray, target: str) -> dict[str, float]:
     """
     Tính bộ độ đo chuẩn cho cả bài toán nhị phân (Dropout=1) và 3 lớp (Dropout=0).
@@ -127,112 +112,59 @@ def compute_metrics(y_true, y_pred, dropout_proba: np.ndarray, target: str) -> d
     }
 
 
+MODEL_ENCODING = {
+    "LogReg": "onehot",
+    "DecisionTree": "tree",
+    "RandomForest": "tree",
+    "XGBoost": "tree",
+    "LightGBM": "tree",
+}
+
+BASELINE_PARAMS = {
+    "LogReg": {},
+    "DecisionTree": {"max_depth": 6, "min_samples_leaf": 10},
+    "RandomForest": {"n_estimators": 300},
+    "XGBoost": {"n_estimators": 300, "learning_rate": 0.05, "max_depth": 5, "subsample": 0.8, "colsample_bytree": 0.8},
+    "LightGBM": {"n_estimators": 300, "learning_rate": 0.05, "num_leaves": 31},
+}
+
+
+def make_tuned_estimator(
+    model_name: str, params: dict, target: str, balanced: bool = True
+) -> tuple[object, bool]:
+    """Khởi tạo estimator từ tên model + dict siêu tham số, trả về (estimator, uses_sample_weight)."""
+    cw = "balanced" if balanced else None
+    if model_name == "LogReg":
+        return LogisticRegression(max_iter=2000, class_weight=cw, random_state=P.SEED, **params), False
+    if model_name == "DecisionTree":
+        return DecisionTreeClassifier(class_weight=cw, random_state=P.SEED, **params), False
+    if model_name == "RandomForest":
+        return RandomForestClassifier(class_weight=cw, n_jobs=-1, random_state=P.SEED, **params), False
+    if model_name == "XGBoost":
+        eval_metric = "logloss" if target == "binary" else "mlogloss"
+        return XGBClassifier(eval_metric=eval_metric, n_jobs=-1, random_state=P.SEED, **params), balanced
+    if model_name == "LightGBM":
+        return LGBMClassifier(class_weight=cw, n_jobs=-1, random_state=P.SEED, verbose=-1, **params), False
+    raise ValueError(f"model_name không hợp lệ: {model_name}")
+
+
 def build_baseline_models(target: str) -> list[tuple[str, str, object, bool]]:
-    """Trả về danh sách (tên_model, kiểu_encoding, estimator, có_dùng_sample_weight)."""
-    eval_metric = "logloss" if target == "binary" else "mlogloss"
+    """5 mô hình baseline cho Bước 1."""
     return [
-        (
-            "LogReg",
-            "onehot",
-            LogisticRegression(max_iter=2000, class_weight="balanced", random_state=P.SEED),
-            False,
-        ),
-        (
-            "DecisionTree",
-            "tree",
-            DecisionTreeClassifier(max_depth=6, min_samples_leaf=10, class_weight="balanced", random_state=P.SEED),
-            False,
-        ),
-        (
-            "RandomForest",
-            "tree",
-            RandomForestClassifier(n_estimators=300, class_weight="balanced", n_jobs=-1, random_state=P.SEED),
-            False,
-        ),
-        (
-            "XGBoost",
-            "tree",
-            XGBClassifier(
-                n_estimators=300,
-                learning_rate=0.05,
-                max_depth=5,
-                subsample=0.8,
-                colsample_bytree=0.8,
-                eval_metric=eval_metric,
-                n_jobs=-1,
-                random_state=P.SEED,
-            ),
-            True,
-        ),
-        (
-            "LightGBM",
-            "tree",
-            LGBMClassifier(
-                n_estimators=300,
-                learning_rate=0.05,
-                num_leaves=31,
-                class_weight="balanced",
-                n_jobs=-1,
-                random_state=P.SEED,
-                verbose=-1,
-            ),
-            False,
-        ),
+        (name, MODEL_ENCODING[name], *make_tuned_estimator(name, params, target, balanced=True))
+        for name, params in BASELINE_PARAMS.items()
     ]
 
 
 def build_ablation_models(target: str, balanced: bool) -> list[tuple[str, str, object, bool]]:
-    """4 mô hình chính cho Bước 2 với tùy chọn bật/tắt cân bằng trọng số lớp."""
-    eval_metric = "logloss" if target == "binary" else "mlogloss"
-    cw = "balanced" if balanced else None
+    """4 mô hình chính cho Bước 2 với tùy chọn bật/tắt cân bằng lớp."""
     return [
-        (
-            "LogReg",
-            "onehot",
-            LogisticRegression(max_iter=2000, class_weight=cw, random_state=P.SEED),
-            False,
-        ),
-        (
-            "RandomForest",
-            "tree",
-            RandomForestClassifier(n_estimators=300, class_weight=cw, n_jobs=-1, random_state=P.SEED),
-            False,
-        ),
-        (
-            "XGBoost",
-            "tree",
-            XGBClassifier(
-                n_estimators=300,
-                learning_rate=0.05,
-                max_depth=5,
-                subsample=0.8,
-                colsample_bytree=0.8,
-                eval_metric=eval_metric,
-                n_jobs=-1,
-                random_state=P.SEED,
-            ),
-            balanced,
-        ),
-        (
-            "LightGBM",
-            "tree",
-            LGBMClassifier(
-                n_estimators=300,
-                learning_rate=0.05,
-                num_leaves=31,
-                class_weight=cw,
-                n_jobs=-1,
-                random_state=P.SEED,
-                verbose=-1,
-            ),
-            False,
-        ),
+        (name, MODEL_ENCODING[name], *make_tuned_estimator(name, params, target, balanced=balanced))
+        for name, params in BASELINE_PARAMS.items()
+        if name != "DecisionTree"
     ]
 
 
-# ----------------------------------------------------------------------------
-# 2. ĐẶC TRƯNG NGHIỆP VỤ & PREPROCESSOR MỞ RỘNG (CHỐNG RÒ RỈ THEO MỐC)
-# ----------------------------------------------------------------------------
 def add_domain_features(X: pd.DataFrame, stage: str) -> pd.DataFrame:
     """
     Tạo thêm đặc trưng nghiệp vụ theo từng dòng và CHỈ dùng cột hợp lệ của `stage`:
@@ -306,9 +238,6 @@ def build_preprocessor_for_columns(
     return ct
 
 
-# ----------------------------------------------------------------------------
-# 3. ĐÁNH GIÁ 5-FOLD CV (CHỈ TRÊN TRAIN) + ĐÁNH GIÁ TRÊN VAL
-# ----------------------------------------------------------------------------
 def _fit_and_predict_flex(
     cols: list[str],
     target: str,
@@ -410,46 +339,8 @@ def evaluate_experiment(
     return row
 
 
-def evaluate_single_model(
-    stage_key: str,
-    stage: str,
-    strict: bool,
-    target: str,
-    model_name: str,
-    encoding: str,
-    estimator: object,
-    uses_sw: bool,
-    X_tr: pd.DataFrame,
-    y_tr: pd.Series,
-    X_va: pd.DataFrame,
-    y_va: pd.Series,
-    cv,
-) -> dict:
-    """Wrapper tương thích cho Bước 1 (dùng class_weight + raw features)."""
-    return evaluate_experiment(
-        stage_key=stage_key,
-        stage=stage,
-        strict=strict,
-        target=target,
-        model_name=model_name,
-        encoding=encoding,
-        estimator=estimator,
-        uses_sw=uses_sw,
-        imbalance_strategy="class_weight",
-        feature_set="raw",
-        X_tr=X_tr,
-        y_tr=y_tr,
-        X_va=X_va,
-        y_va=y_va,
-        cv=cv,
-    )
-
-
-# ----------------------------------------------------------------------------
-# 3. KIỂM TRA TỰ ĐỘNG (SANITY CHECKS) & CHẠY BƯỚC 1
-# ----------------------------------------------------------------------------
 def run_step1_sanity_checks(res_df: pd.DataFrame) -> None:
-    """Kiểm tra toàn vẹn kết quả Bước 1 và đảm bảo không có bất thường / rò rỉ."""
+    """Kiểm tra toàn vẹn kết quả Bước 1."""
     assert len(res_df) == 40, f"Kỳ vọng 40 lượt chạy (5 model x 4 mốc x 2 bài toán), nhận {len(res_df)}."
 
     metric_cols = [c for c in res_df.columns if c.startswith(("cv_", "val_"))]
@@ -457,13 +348,10 @@ def run_step1_sanity_checks(res_df: pd.DataFrame) -> None:
     assert float(res_df[metric_cols].min().min()) >= 0.0 and float(res_df[metric_cols].max().max()) <= 1.0, (
         "Có chỉ số nằm ngoài đoạn [0, 1]!"
     )
-
-    # Mọi mô hình phải vượt mức đoán ngẫu nhiên PR-AUC (~0.321)
     assert (res_df["cv_pr_auc_dropout_mean"] > 0.321).all() and (res_df["val_pr_auc_dropout"] > 0.321).all(), (
         "Có mô hình không vượt mức PR-AUC ngẫu nhiên (0.321)!"
     )
 
-    # Kiểm tra tiến triển đơn điệu qua 4 mốc: enroll_strict < enroll_full < sem1 < sem2
     stage_order = [s[0] for s in STAGE_CONFIGS]
     for tgt in TARGETS:
         best_pr = (
@@ -476,16 +364,9 @@ def run_step1_sanity_checks(res_df: pd.DataFrame) -> None:
             f"PR-AUC tốt nhất không tăng dần qua 4 mốc ở bài toán '{tgt}': {best_pr.to_dict()}"
         )
 
-    print("\n" + "-" * 80)
-    print("[TEST PASS] Kiểm tra toàn vẹn dữ liệu: 3096 train / 664 val, đúng 22/24/30/36 cột, 0 NaN, 0 cột cấm.")
-    print("[TEST PASS] Kiểm tra đủ 40 lượt chạy (5 model x 4 mốc x 2 bài toán), toàn bộ chỉ số hợp lệ trong [0, 1].")
-    print("[TEST PASS] Mọi mô hình vượt baseline ngẫu nhiên (PR-AUC > 0.321) và PR-AUC tăng dần theo 4 mốc thời gian.")
-    print("[TEST PASS] Tập TEST (664 SV) vẫn khóa kín hoàn toàn; cluster_id không được đưa vào feature.")
-    print("-" * 80)
-
 
 def run_step1_baseline() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Chạy toàn bộ benchmark Bước 1 trên TRAIN (5-fold CV) & VAL, lưu bảng kết quả."""
+    """Bước 1: Benchmark 5 mô hình trên TRAIN (5-fold CV) & VAL."""
     TAB_DIR.mkdir(parents=True, exist_ok=True)
     cv = P.get_cv(5)
     rows = []
@@ -506,9 +387,10 @@ def run_step1_baseline() -> tuple[pd.DataFrame, pd.DataFrame]:
 
             for model_name, encoding, estimator, uses_sw in models:
                 rows.append(
-                    evaluate_single_model(
+                    evaluate_experiment(
                         stage_key, stage, strict, target, model_name, encoding, estimator, uses_sw,
-                        X_tr, y_tr, X_va, y_va, cv,
+                        imbalance_strategy="class_weight", feature_set="raw",
+                        X_tr=X_tr, y_tr=y_tr, X_va=X_va, y_va=y_va, cv=cv,
                     )
                 )
 
@@ -521,25 +403,14 @@ def run_step1_baseline() -> tuple[pd.DataFrame, pd.DataFrame]:
         .groupby(["target", "stage_key"], as_index=False)
         .first()
     )
-    best_df["_ord"] = best_df["stage_key"].map(stage_order_map := stage_rank)
+    best_df["_ord"] = best_df["stage_key"].map(stage_rank)
     best_df = best_df.sort_values(["target", "_ord"]).drop(columns="_ord").reset_index(drop=True)
     best_df.to_csv(TAB_DIR / "step1_best_by_stage.csv", index=False, encoding="utf-8-sig")
 
     run_step1_sanity_checks(res_df)
-    total_sec = round(time.perf_counter() - t_start, 2)
-    print(f"Tổng thời gian chạy Bước 1: {total_sec:.2f} giây")
+    print(f"[classification] Bước 1 OK (40 lượt chạy, {time.perf_counter() - t_start:.1f}s) -> {TAB_DIR}")
     return res_df, best_df
 
-
-# ----------------------------------------------------------------------------
-# 4. BƯỚC 3: TINH CHỈNH THAM SỐ (5-FOLD CV) & NGƯỠNG CẢNH BÁO 3 MỨC ĐỎ/VÀNG/XANH
-# ----------------------------------------------------------------------------
-MODEL_ENCODING = {
-    "LogReg": "onehot",
-    "RandomForest": "tree",
-    "XGBoost": "tree",
-    "LightGBM": "tree",
-}
 
 TUNING_PARAM_GRIDS = {
     "LogReg": [
@@ -575,20 +446,6 @@ TUNING_PARAM_GRIDS = {
         {"n_estimators": 300, "learning_rate": 0.04, "num_leaves": 20, "min_child_samples": 20, "subsample": 0.85, "colsample_bytree": 0.8, "reg_lambda": 1.0},
     ],
 }
-
-
-def make_tuned_estimator(model_name: str, params: dict, target: str) -> tuple[object, bool]:
-    """Khởi tạo estimator từ tên model + dict siêu tham số (có bật cân bằng lớp)."""
-    if model_name == "LogReg":
-        return LogisticRegression(max_iter=2000, class_weight="balanced", random_state=P.SEED, **params), False
-    if model_name == "RandomForest":
-        return RandomForestClassifier(class_weight="balanced", n_jobs=-1, random_state=P.SEED, **params), False
-    if model_name == "XGBoost":
-        eval_metric = "logloss" if target == "binary" else "mlogloss"
-        return XGBClassifier(eval_metric=eval_metric, n_jobs=-1, random_state=P.SEED, **params), True
-    if model_name == "LightGBM":
-        return LGBMClassifier(class_weight="balanced", n_jobs=-1, random_state=P.SEED, verbose=-1, **params), False
-    raise ValueError(f"model_name không hợp lệ: {model_name}")
 
 
 def _extract_dropout_proba(clf: object, proba: np.ndarray, target: str) -> np.ndarray:
@@ -702,6 +559,38 @@ def tune_models_for_stage(
     return rows, val_probas
 
 
+def _build_risk_tier_rows(
+    stage_key: str,
+    model_name: str,
+    y_arr: np.ndarray,
+    prob_arr: np.ndarray,
+    t_yellow: float,
+    t_red: float,
+) -> list[dict]:
+    n_total, n_drop_total = len(y_arr), int(y_arr.sum())
+    tier_defs = (
+        ("Đỏ (Nguy cơ rất cao)", prob_arr >= t_red, f">= {t_red:.2f}"),
+        ("Vàng (Cần theo dõi)", (prob_arr >= t_yellow) & (prob_arr < t_red), f"[{t_yellow:.2f}, {t_red:.2f})"),
+        ("Xanh (An toàn)", prob_arr < t_yellow, f"< {t_yellow:.2f}"),
+    )
+    rows = []
+    for tier_name, mask, rule_str in tier_defs:
+        n_sv = int(mask.sum())
+        n_dr = int(y_arr[mask].sum())
+        rows.append({
+            "stage_key": stage_key,
+            "model": model_name,
+            "tier": tier_name,
+            "prob_range": rule_str,
+            "n_students": n_sv,
+            "pct_students": round(n_sv / n_total * 100.0, 1),
+            "n_dropout": n_dr,
+            "actual_dropout_pct": round(n_dr / n_sv * 100.0, 1) if n_sv else 0.0,
+            "capture_of_total_dropouts_pct": round(n_dr / n_drop_total * 100.0, 1),
+        })
+    return rows
+
+
 def calibrate_thresholds_and_tiers(
     stage_key: str,
     model_name: str,
@@ -714,8 +603,6 @@ def calibrate_thresholds_and_tiers(
       - Thiết kế ngưỡng 3 vùng cảnh báo: Xanh (An toàn), Vàng (Theo dõi), Đỏ (Can thiệp ngay).
     """
     y_arr = np.asarray(y_va, dtype=int)
-    n_total = len(y_arr)
-    n_drop_total = int(y_arr.sum())
 
     grid = [round(float(t), 2) for t in np.arange(0.15, 0.851, 0.01)]
     sweep = []
@@ -779,27 +666,7 @@ def calibrate_thresholds_and_tiers(
 
     assert 0.05 < t_yellow < t_red < 0.95, f"Ngưỡng phân tầng bất thường tại {stage_key}: {t_yellow}, {t_red}"
 
-    tier_defs = [
-        ("Đỏ (Nguy cơ rất cao)", prob_va >= t_red, f">= {t_red:.2f}"),
-        ("Vàng (Cần theo dõi)", (prob_va >= t_yellow) & (prob_va < t_red), f"[{t_yellow:.2f}, {t_red:.2f})"),
-        ("Xanh (An toàn)", prob_va < t_yellow, f"< {t_yellow:.2f}"),
-    ]
-    tier_rows = []
-    for tier_name, mask, rule_str in tier_defs:
-        n_sv = int(mask.sum())
-        n_dr = int(y_arr[mask].sum())
-        tier_rows.append({
-            "stage_key": stage_key,
-            "model": model_name,
-            "tier": tier_name,
-            "prob_range": rule_str,
-            "n_students": n_sv,
-            "pct_students": round(n_sv / n_total * 100.0, 1),
-            "n_dropout": n_dr,
-            "actual_dropout_pct": round(n_dr / n_sv * 100.0, 1) if n_sv else 0.0,
-            "capture_of_total_dropouts_pct": round(n_dr / n_drop_total * 100.0, 1),
-        })
-
+    tier_rows = _build_risk_tier_rows(stage_key, model_name, y_arr, prob_va, t_yellow, t_red)
     thresholds_meta = {
         "t_f2": round(float(row_f2["threshold"]), 2),
         "t_yellow": round(t_yellow, 2),
@@ -815,7 +682,7 @@ def run_step3_sanity_checks(
     df_3b_tiers: pd.DataFrame,
     frozen_configs: dict,
 ) -> None:
-    """Kiểm tra toàn vẹn Bước 3A & 3B và tính đơn điệu của thang cảnh báo 3 mức."""
+    """Kiểm tra toàn vẹn Bước 3A & 3B và tính đơn điệu Xanh < Vàng < Đỏ."""
     assert len(df_3a) == 32, f"Kỳ vọng 32 dòng ở step3a_tuned_models, nhận {len(df_3a)}."
     assert len(winners_df) == 8, f"Kỳ vọng 8 mô hình chiến thắng, nhận {len(winners_df)}."
     assert len(df_3b_thresh) == 12, f"Kỳ vọng 12 dòng ngưỡng (4 mốc x 3 điểm), nhận {len(df_3b_thresh)}."
@@ -824,8 +691,8 @@ def run_step3_sanity_checks(
     mcols = [c for c in df_3a.columns if c.startswith(("cv_", "val_"))]
     assert int(df_3a[mcols].isna().sum().sum()) == 0, "Có NaN ở bảng step3a_tuned_models!"
     assert float(df_3a[mcols].min().min()) >= 0.0 and float(df_3a[mcols].max().max()) <= 1.0, "Chỉ số Bước 3 ngoài [0, 1]!"
-
     assert len(frozen_configs) == 8, f"Kỳ vọng 8 cấu hình đóng băng, nhận {len(frozen_configs)}."
+
     for sk, _, _ in STAGE_CONFIGS:
         sub_t = df_3b_tiers[df_3b_tiers["stage_key"] == sk].set_index("tier")
         assert (sub_t["n_students"] > 0).all(), f"Có tầng cảnh báo rỗng ở {sk}!"
@@ -836,15 +703,9 @@ def run_step3_sanity_checks(
             f"Tỷ lệ bỏ học thực tế không tăng dần Xanh < Vàng < Đỏ ở {sk}: {r_green}, {r_yellow}, {r_red}"
         )
 
-    print("\n" + "-" * 80)
-    print("[TEST PASS] Bước 3A đủ 32 lượt tinh chỉnh (4 model x 4 mốc x 2 bài toán), chọn ra 8 cấu hình chiến thắng.")
-    print("[TEST PASS] Bước 3B hoàn tất chỉnh ngưỡng; 4/4 mốc Nhị phân tách sạch Xanh < Vàng < Đỏ trên VAL.")
-    print("[TEST PASS] Đã đóng băng 8 cấu hình vào step3_selected_configs.json; tập TEST (664 SV) vẫn khóa kín.")
-    print("-" * 80)
-
 
 def run_step3_tuning() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Chạy Bước 3: 3A (Tinh chỉnh tham số trên TRAIN 5-fold CV) & 3B (Tối ưu ngưỡng & 3 mức cảnh báo trên VAL)."""
+    """Bước 3: Tinh chỉnh tham số trên TRAIN (5-fold CV) và tối ưu ngưỡng 3 mức trên VAL."""
     TAB_DIR.mkdir(parents=True, exist_ok=True)
     cv = P.get_cv(5)
     t_start = time.perf_counter()
@@ -876,7 +737,6 @@ def run_step3_tuning() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Dat
             )[0]
             winner_rows.append(best_row)
 
-            cfg_key = f"{target}__{stage_key}"
             cfg_entry = {
                 "target": target,
                 "stage_key": stage_key,
@@ -889,7 +749,6 @@ def run_step3_tuning() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Dat
                 "cv_pr_auc_dropout_mean": best_row["cv_pr_auc_dropout_mean"],
                 "val_pr_auc_dropout": best_row["val_pr_auc_dropout"],
             }
-
             if target == "binary":
                 t_rows, tr_rows, t_meta = calibrate_thresholds_and_tiers(
                     stage_key, best_row["model"], y_va, val_probas[best_row["model"]]
@@ -898,60 +757,29 @@ def run_step3_tuning() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Dat
                 tier_rows_all.extend(tr_rows)
                 cfg_entry["thresholds"] = t_meta
 
-            frozen_configs[cfg_key] = cfg_entry
+            frozen_configs[f"{target}__{stage_key}"] = cfg_entry
 
     df_3a = pd.DataFrame(all_rows)
     df_3a.to_csv(TAB_DIR / "step3a_tuned_models.csv", index=False, encoding="utf-8-sig")
-
     winners_df = pd.DataFrame(winner_rows)
     winners_df.to_csv(TAB_DIR / "step3a_selected_winners.csv", index=False, encoding="utf-8-sig")
-
     df_3b_thresh = pd.DataFrame(thresh_rows_all)
     df_3b_thresh.to_csv(TAB_DIR / "step3b_threshold_tuning.csv", index=False, encoding="utf-8-sig")
-
     df_3b_tiers = pd.DataFrame(tier_rows_all)
     df_3b_tiers.to_csv(TAB_DIR / "step3b_risk_tiers_val.csv", index=False, encoding="utf-8-sig")
-
-    cfg_path = TAB_DIR / "step3_selected_configs.json"
-    cfg_path.write_text(json.dumps(frozen_configs, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    run_step3_sanity_checks(df_3a, winners_df, df_3b_thresh, df_3b_tiers, frozen_configs)
-    print(f"Tổng thời gian chạy Bước 3: {round(time.perf_counter() - t_start, 2):.2f} giây")
-    return df_3a, winners_df, df_3b_thresh, df_3b_tiers
-
-
-def _print_step3_summary(
-    df_3a: pd.DataFrame,
-    winners_df: pd.DataFrame,
-    df_3b_thresh: pd.DataFrame,
-    df_3b_tiers: pd.DataFrame,
-) -> None:
-    w_cols = [
-        "target", "stage_key", "feature_set", "model", "cv_pr_auc_dropout_mean",
-        "val_pr_auc_dropout", "val_recall_dropout", "val_precision_dropout", "val_macro_f1",
-    ]
-    print("\n1. BƯỚC 3A - MÔ HÌNH CHIẾN THẮNG SAU TINH CHỈNH Ở TỪNG MỐC:")
-    print(winners_df[w_cols].to_string(index=False))
-
-    print("\n2. BƯỚC 3A - SO SÁNH 4 MÔ HÌNH SAU TINH CHỈNH TẠI SEM1 & SEM2 (BINARY):")
-    sub = df_3a[(df_3a["target"] == "binary") & (df_3a["stage_key"].isin(["sem1", "sem2"]))]
-    print(
-        sub[["stage_key", "model", "feature_set", "cv_pr_auc_dropout_mean", "val_pr_auc_dropout", "val_recall_dropout", "val_precision_dropout", "val_macro_f1"]]
-        .sort_values(["stage_key", "val_pr_auc_dropout"], ascending=[True, False])
-        .to_string(index=False)
+    (TAB_DIR / "step3_selected_configs.json").write_text(
+        json.dumps(frozen_configs, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    print("\n3. BƯỚC 3B - SO SÁNH NGƯỠNG CẢNH BÁO TRÊN VAL (NHỊ PHÂN):")
-    print(df_3b_thresh.to_string(index=False))
-
-    print("\n4. BƯỚC 3B - HỆ THỐNG CẢNH BÁO 3 MỨC ĐỎ / VÀNG / XANH TRÊN VAL:")
-    print(df_3b_tiers.to_string(index=False))
+    run_step3_sanity_checks(df_3a, winners_df, df_3b_thresh, df_3b_tiers, frozen_configs)
+    print(f"[classification] Bước 3 OK (32 cấu hình CV -> 8 model chọn lọc, {time.perf_counter() - t_start:.1f}s)")
+    return df_3a, winners_df, df_3b_thresh, df_3b_tiers
 
 
 def run_step2_sanity_checks(df_2a: pd.DataFrame, df_2b: pd.DataFrame) -> None:
     """Kiểm tra toàn vẹn các thí nghiệm Bước 2 (2A & 2B)."""
-    assert len(df_2a) == 72, f"Kỳ vọng 72 lượt chạy ở 2A (2 target x 3 mốc x 4 model x 3 chiến lược), nhận {len(df_2a)}."
-    assert len(df_2b) == 64, f"Kỳ vọng 64 lượt chạy ở 2B (2 target x 4 mốc x 4 model x 2 bộ đặc trưng), nhận {len(df_2b)}."
+    assert len(df_2a) == 72, f"Kỳ vọng 72 lượt chạy ở 2A, nhận {len(df_2a)}."
+    assert len(df_2b) == 64, f"Kỳ vọng 64 lượt chạy ở 2B, nhận {len(df_2b)}."
 
     for name, df in (("2A", df_2a), ("2B", df_2b)):
         mcols = [c for c in df.columns if c.startswith(("cv_", "val_"))]
@@ -964,12 +792,6 @@ def run_step2_sanity_checks(df_2a: pd.DataFrame, df_2b: pd.DataFrame) -> None:
     for sk, exp_n in EXPECTED_ENGINEERED_FEATURES.items():
         got = set(df_2b.loc[(df_2b["stage_key"] == sk) & (df_2b["feature_set"] == "engineered"), "n_features"])
         assert got == {exp_n}, f"Số cột engineered ở {sk} phải là {exp_n}, nhận {got}"
-
-    print("\n" + "-" * 80)
-    print("[TEST PASS] Thí nghiệm 2A đủ 72 lượt chạy; SMOTE chỉ áp dụng trong fold trên One-Hot encoding.")
-    print("[TEST PASS] Thí nghiệm 2B đủ 64 lượt chạy; đặc trưng mới đúng số cột (24/26/36/48), không rò rỉ tương lai.")
-    print("[TEST PASS] Toàn bộ chỉ số 2A & 2B hợp lệ trong [0, 1], 0 NaN; tập TEST (664 SV) vẫn khóa kín.")
-    print("-" * 80)
 
 
 def run_step2_ablation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -1072,53 +894,10 @@ def run_step2_ablation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.D
     sum_2b.to_csv(TAB_DIR / "step2b_feature_engineering_summary.csv", index=False, encoding="utf-8-sig")
 
     run_step2_sanity_checks(df_2a, df_2b)
-    print(f"Tổng thời gian chạy Bước 2: {round(time.perf_counter() - t_start, 2):.2f} giây")
+    print(f"[classification] Bước 2 OK (2A: 72, 2B: 64 lượt chạy, {time.perf_counter() - t_start:.1f}s)")
     return df_2a, sum_2a, df_2b, sum_2b
 
 
-def _print_step1_summary(res_df: pd.DataFrame, best_df: pd.DataFrame) -> None:
-    best_cols = [
-        "target", "stage_key", "n_features", "model", "cv_pr_auc_dropout_mean",
-        "val_pr_auc_dropout", "val_recall_dropout", "val_precision_dropout", "val_macro_f1",
-    ]
-    print("\n1. MÔ HÌNH TỐT NHẤT Ở TỪNG MỐC THỜI GIAN (XẾP THEO PR-AUC TRÊN VAL):")
-    print(best_df[best_cols].to_string(index=False))
-
-    cmp_cols = ["model", "cv_pr_auc_dropout_mean", "val_pr_auc_dropout", "val_recall_dropout", "val_precision_dropout", "val_macro_f1", "runtime_sec"]
-    for tgt in TARGETS:
-        for sk in ("sem1", "sem2"):
-            sub = res_df[(res_df["target"] == tgt) & (res_df["stage_key"] == sk)].sort_values("val_pr_auc_dropout", ascending=False)
-            print(f"\n2. SO SÁNH 5 MÔ HÌNH [{tgt.upper()} - {sk}]:")
-            print(sub[cmp_cols].to_string(index=False))
-
-
-def _print_step2_summary(df_2a: pd.DataFrame, sum_2a: pd.DataFrame, df_2b: pd.DataFrame, sum_2b: pd.DataFrame) -> None:
-    print("\n1. THÍ NGHIỆM 2A - SO SÁNH 3 CÁCH XỬ LÝ MẤT CÂN BẰNG (TRUNG BÌNH TRÊN CÁC MÔ HÌNH & MỐC):")
-    print(sum_2a.to_string(index=False))
-
-    print("\n2. THÍ NGHIỆM 2A - CHI TIẾT TẠI MỐC SEM1 (BINARY):")
-    sub_2a = df_2a[(df_2a["target"] == "binary") & (df_2a["stage_key"] == "sem1")]
-    print(
-        sub_2a[["model", "imbalance_strategy", "cv_pr_auc_dropout_mean", "val_pr_auc_dropout", "val_recall_dropout", "val_precision_dropout", "val_macro_f1"]]
-        .sort_values(["model", "val_pr_auc_dropout"], ascending=[True, False])
-        .to_string(index=False)
-    )
-
-    print("\n3. THÍ NGHIỆM 2B - ĐẶC TRƯNG GỐC VS ĐẶC TRƯNG MỚI (TRUNG BÌNH DELTA QUA 4 MÔ HÌNH):")
-    print(sum_2b.to_string(index=False))
-
-    print("\n4. THÍ NGHIỆM 2B - SO SÁNH TỪNG MÔ HÌNH TẠI SEM1 & SEM2 (BINARY):")
-    sub_2b = df_2b[(df_2b["target"] == "binary") & (df_2b["stage_key"].isin(["sem1", "sem2"]))]
-    print(
-        sub_2b[["stage_key", "model", "feature_set", "n_features", "cv_pr_auc_dropout_mean", "val_pr_auc_dropout", "val_recall_dropout", "val_macro_f1"]]
-        .sort_values(["stage_key", "model", "feature_set"])
-        .to_string(index=False)
-    )
-
-
-# ----------------------------------------------------------------------------
-# 5. BƯỚC 4: ĐÁNH GIÁ CHỐT 1 LẦN DUY NHẤT TRÊN TẬP TEST (KHÔNG CHỈNH LẠI NGƯỠNG)
-# ----------------------------------------------------------------------------
 def fit_final_pipeline(cfg: dict, X_tr: pd.DataFrame, y_tr: pd.Series) -> Pipeline:
     """Dựng và fit Pipeline thắng cuộc của Bước 3 trên toàn bộ tập TRAIN."""
     pre = build_preprocessor_for_columns(list(X_tr.columns), encoding=cfg["encoding"])
@@ -1150,9 +929,6 @@ def _eval_binary_thresholds_and_tiers(
     t_red: float,
 ) -> tuple[list[dict], list[dict]]:
     """Áp nguyên bộ ngưỡng đã đóng băng ở Bước 3 để chấm trên TEST (không tune lại)."""
-    n_total = len(y_arr)
-    n_drop_total = int(y_arr.sum())
-
     thresh_rows = []
     for op_name, t in (("default_0.50", 0.50), ("f2_optimal", t_f2), ("recall_85_target", t_yellow)):
         pred = (prob_arr >= t).astype(int)
@@ -1170,26 +946,7 @@ def _eval_binary_thresholds_and_tiers(
             "n_alert_test": int(pred.sum()),
         })
 
-    tier_defs = [
-        ("Đỏ (Nguy cơ rất cao)", prob_arr >= t_red, f">= {t_red:.2f}"),
-        ("Vàng (Cần theo dõi)", (prob_arr >= t_yellow) & (prob_arr < t_red), f"[{t_yellow:.2f}, {t_red:.2f})"),
-        ("Xanh (An toàn)", prob_arr < t_yellow, f"< {t_yellow:.2f}"),
-    ]
-    tier_rows = []
-    for tier_name, mask, rule_str in tier_defs:
-        n_sv = int(mask.sum())
-        n_dr = int(y_arr[mask].sum())
-        tier_rows.append({
-            "stage_key": stage_key,
-            "model": model_name,
-            "tier": tier_name,
-            "prob_range": rule_str,
-            "n_students": n_sv,
-            "pct_students": round(n_sv / n_total * 100.0, 1),
-            "n_dropout": n_dr,
-            "actual_dropout_pct": round(n_dr / n_sv * 100.0, 1) if n_sv else 0.0,
-            "capture_of_total_dropouts_pct": round(n_dr / n_drop_total * 100.0, 1),
-        })
+    tier_rows = _build_risk_tier_rows(stage_key, model_name, y_arr, prob_arr, t_yellow, t_red)
     return thresh_rows, tier_rows
 
 
@@ -1270,13 +1027,6 @@ def run_step4_sanity_checks(
         assert r_green < r_yellow < r_red, (
             f"Tỷ lệ bỏ học TEST không tăng dần Xanh < Vàng < Đỏ ở {sk}: {r_green}, {r_yellow}, {r_red}"
         )
-
-    print("\n" + "-" * 80)
-    print(f"[TEST PASS] Tái lập chuẩn 100% điểm VAL của Bước 3 (sai lệch tối đa PR-AUC = {max_repro_diff:.6f} < 0.001).")
-    print("[TEST PASS] Đã chấm điểm 1 lần duy nhất trên TEST (664 SV) với ngưỡng đóng băng từ Bước 3.")
-    print("[TEST PASS] PR-AUC trên TEST tăng dần đều qua 4 mốc ở cả bài toán 2 lớp & 3 lớp.")
-    print("[TEST PASS] 4/4 mốc Nhị phân trên TEST giữ vững thứ tự rủi ro Xanh < Vàng < Đỏ.")
-    print("-" * 80)
 
 
 def run_step4_final_test() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -1404,40 +1154,10 @@ def run_step4_final_test() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd
     pred_val_df.to_csv(TAB_DIR / "step4_predictions_val.csv", index=False, encoding="utf-8-sig")
 
     run_step4_sanity_checks(final_df, thresh_df, tiers_df, pred_test_df, pred_val_df, max_repro_diff)
-    print(f"Tổng thời gian chạy Bước 4: {round(time.perf_counter() - t_start, 2):.2f} giây")
+    print(f"[classification] Bước 4 OK (8 cấu hình TEST, max_repro_diff={max_repro_diff:.6f}, {time.perf_counter() - t_start:.1f}s)")
     return final_df, thresh_df, tiers_df, cm_df
 
 
-def _print_step4_summary(
-    final_df: pd.DataFrame,
-    thresh_df: pd.DataFrame,
-    tiers_df: pd.DataFrame,
-    cm_df: pd.DataFrame,
-) -> None:
-    cols = [
-        "target", "stage_key", "model", "feature_set", "val_pr_auc_dropout",
-        "test_pr_auc_dropout", "test_recall_dropout", "test_precision_dropout",
-        "test_macro_f1", "test_roc_auc_dropout", "gap_val_minus_test_pr_auc",
-    ]
-    print("\n1. BẢNG KẾT QUẢ CHÍNH THỨC TRÊN TẬP TEST (ĐỐI CHIẾU VỚI VAL):")
-    print(final_df[cols].to_string(index=False))
-
-    print("\n2. HIỆU NĂNG CÁC NGƯỠNG ĐÃ ĐÓNG BĂNG TRÊN TẬP TEST (NHỊ PHÂN):")
-    print(thresh_df.to_string(index=False))
-
-    print("\n3. HỆ THỐNG CẢNH BÁO 3 MỨC ĐỎ / VÀNG / XANH TRÊN TẬP TEST:")
-    print(tiers_df.to_string(index=False))
-
-    print("\n4. PHÂN TÍCH NHẦM LẪN LỚP DROPOUT TRONG BÀI TOÁN 3 LỚP TRÊN TEST (tổng 213 Dropout):")
-    multi_cm = cm_df[cm_df["target"] == "multi"][
-        ["stage_key", "model", "actual_Dropout__pred_Dropout", "actual_Dropout__pred_Enrolled", "actual_Dropout__pred_Graduate"]
-    ]
-    print(multi_cm.to_string(index=False))
-
-
-# ----------------------------------------------------------------------------
-# 6. BƯỚC 5: LƯU 8 MÔ HÌNH (.JOBLIB), VẼ 5 BIỂU ĐỒ & XUẤT BÁO CÁO BÀN GIAO CHO DUY
-# ----------------------------------------------------------------------------
 STAGE_LABELS_VI = {
     "enroll_strict": "Nhập học\n(chặt)",
     "enroll_full": "Nhập học\n(đủ)",
@@ -1555,7 +1275,6 @@ def save_handoff_models() -> dict:
         ),
     }
     (MODEL_DIR / "model_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"[TEST PASS] Đã lưu và kiểm tra nạp lại 8/8 file .joblib tại {MODEL_DIR} (sai lệch tối đa = {max_reload_diff:.8f} < 1e-5).")
     return manifest
 
 
@@ -1954,9 +1673,9 @@ def write_classification_findings(
         lines.append(f"   * {m['file']} (in={m['n_features_in']}, out={m['n_features_out']}, feature_set={m['feature_set']}, Test PR-AUC={m['test_metrics']['pr_auc_dropout']:.4f})")
     lines.append("- Lưu ý XAI cho Duy: với model có feature_set='engineered' (binary/sem2), nhớ gọi `classification.add_domain_features(X, 'sem2')` trước khi predict/transform; dùng `shap.LinearExplainer` cho LogReg và `shap.TreeExplainer` cho XGBoost/RandomForest/LightGBM.")
     lines.append("- Dự đoán từng sinh viên để phân tích lỗi & ghép với student_clusters.csv:")
-    lines.append("   * reports/classification/tables/step4_predictions_test.csv (664 SV x 8 cấu hình)")
-    lines.append("   * reports/classification/tables/step4_predictions_val.csv (664 SV x 8 cấu hình)")
-    lines.append(f"- 5 biểu đồ báo cáo tại reports/classification/: {[p.name for p in saved_charts]}")
+    lines.append("   * outputs/classification/tables/step4_predictions_test.csv (664 SV x 8 cấu hình)")
+    lines.append("   * outputs/classification/tables/step4_predictions_val.csv (664 SV x 8 cấu hình)")
+    lines.append(f"- 5 biểu đồ báo cáo tại outputs/classification/: {[p.name for p in saved_charts]}")
 
     out_path = out_dir / "classification_findings.txt"
     out_path.write_text("\n".join(lines), encoding="utf-8")
@@ -1997,49 +1716,26 @@ def run_step5_deliverables() -> None:
         final_df, thresh_df, tiers_df, cm_df, sum_2a, sum_2b, manifest, saved_charts, step1_df=step1_df, out_dir=OUT_DIR
     )
 
-    print(f"[Bước 5] Đã vẽ {len(saved_charts)} biểu đồ PNG tại {OUT_DIR}: {[p.name for p in saved_charts]}")
-    print(f"[Bước 5] Đã xuất báo cáo tổng hợp: {findings_path}")
-    print(f"Tổng thời gian chạy Bước 5: {round(time.perf_counter() - t_start, 2):.2f} giây")
-    print("[HOÀN THÀNH TOÀN BỘ PHẦN CỦA HÀO - SẴN SÀNG BÀN GIAO CHO DUY]")
+    print(
+        f"[classification] Bước 5 OK ({manifest['n_models']} models -> {MODEL_DIR}, "
+        f"{len(saved_charts)} PNG + findings -> {OUT_DIR}, {time.perf_counter() - t_start:.1f}s)"
+    )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Pipeline Phân lớp & Cảnh báo sớm (Hào)")
-    parser.add_argument("--step", choices=("1", "2", "3", "4", "5", "all"), default="all", help="Chọn bước cần chạy (1..5, hoặc all)")
+    parser = argparse.ArgumentParser(description="Pipeline Phân lớp & Cảnh báo sớm (5 bước)")
+    parser.add_argument("--step", choices=("1", "2", "3", "4", "5", "all"), default="all", help="Chọn bước cần chạy (1..5 hoặc all)")
     args = parser.parse_args()
 
     if args.step in ("1", "all"):
-        print("=" * 80)
-        print("BƯỚC 1: BASELINE PHÂN LỚP (5 MÔ HÌNH x 4 MỐC THỜI GIAN x 2 BÀI TOÁN)")
-        print("=" * 80)
-        res_df, best_df = run_step1_baseline()
-        _print_step1_summary(res_df, best_df)
-
+        run_step1_baseline()
     if args.step in ("2", "all"):
-        print("\n" + "=" * 80)
-        print("BƯỚC 2: THỬ NGHIỆM CẢI TIẾN (2A: MẤT CÂN BẰNG LỚP & 2B: ĐẶC TRƯNG MỚI)")
-        print("=" * 80)
-        df_2a, sum_2a, df_2b, sum_2b = run_step2_ablation()
-        _print_step2_summary(df_2a, sum_2a, df_2b, sum_2b)
-
+        run_step2_ablation()
     if args.step in ("3", "all"):
-        print("\n" + "=" * 80)
-        print("BƯỚC 3: TINH CHỈNH THAM SỐ (5-FOLD CV) & TỐI ƯU NGƯỠNG 3 MỨC ĐỎ / VÀNG / XANH")
-        print("=" * 80)
-        df_3a, winners_df, df_3b_thresh, df_3b_tiers = run_step3_tuning()
-        _print_step3_summary(df_3a, winners_df, df_3b_thresh, df_3b_tiers)
-
+        run_step3_tuning()
     if args.step in ("4", "all"):
-        print("\n" + "=" * 80)
-        print("BƯỚC 4: ĐÁNH GIÁ CHÍNH THỨC 1 LẦN DUY NHẤT TRÊN TẬP TEST (664 SINH VIÊN)")
-        print("=" * 80)
-        final_df, thresh_df, tiers_df, cm_df = run_step4_final_test()
-        _print_step4_summary(final_df, thresh_df, tiers_df, cm_df)
-
+        run_step4_final_test()
     if args.step in ("5", "all"):
-        print("\n" + "=" * 80)
-        print("BƯỚC 5: ĐÓNG GÓI MÔ HÌNH (.JOBLIB), VẼ 5 BIỂU ĐỒ & XUẤT BÁO CÁO TỔNG KẾT")
-        print("=" * 80)
         run_step5_deliverables()
 
 

@@ -1,0 +1,7 @@
+﻿target,imbalance_strategy,n_runs,mean_cv_pr_auc,mean_val_pr_auc,max_val_pr_auc,mean_val_recall,mean_val_precision,mean_val_macro_f1
+binary,class_weight,12,0.8249,0.8136,0.8855,0.732,0.7392,0.8051
+binary,none,12,0.826,0.8148,0.8872,0.6565,0.8156,0.8079
+binary,smote_onehot,12,0.8226,0.8151,0.8808,0.6894,0.7844,0.8066
+multi,class_weight,12,0.8222,0.8172,0.8883,0.689,0.7564,0.6553
+multi,none,12,0.8262,0.8184,0.8944,0.7132,0.7519,0.6357
+multi,smote_onehot,12,0.8235,0.8184,0.8884,0.6945,0.7654,0.6521

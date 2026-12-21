@@ -1,0 +1,13 @@
+﻿stage_key,model,tier,prob_range,n_students,pct_students,n_dropout,actual_dropout_pct,capture_of_total_dropouts_pct
+enroll_strict,XGBoost,Đỏ (Nguy cơ rất cao),>= 0.75,95,14.3,63,66.3,29.6
+enroll_strict,XGBoost,Vàng (Cần theo dõi),"[0.30, 0.75)",334,50.3,124,37.1,58.2
+enroll_strict,XGBoost,Xanh (An toàn),< 0.30,235,35.4,26,11.1,12.2
+enroll_full,RandomForest,Đỏ (Nguy cơ rất cao),>= 0.61,147,22.1,103,70.1,48.4
+enroll_full,RandomForest,Vàng (Cần theo dõi),"[0.30, 0.61)",293,44.1,89,30.4,41.8
+enroll_full,RandomForest,Xanh (An toàn),< 0.30,224,33.7,21,9.4,9.9
+sem1,LogReg,Đỏ (Nguy cơ rất cao),>= 0.59,199,30.0,159,79.9,74.6
+sem1,LogReg,Vàng (Cần theo dõi),"[0.36, 0.59)",90,13.6,24,26.7,11.3
+sem1,LogReg,Xanh (An toàn),< 0.36,375,56.5,30,8.0,14.1
+sem2,XGBoost,Đỏ (Nguy cơ rất cao),>= 0.56,207,31.2,166,80.2,77.9
+sem2,XGBoost,Vàng (Cần theo dõi),"[0.44, 0.56)",29,4.4,8,27.6,3.8
+sem2,XGBoost,Xanh (An toàn),< 0.44,428,64.5,39,9.1,18.3

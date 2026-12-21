@@ -1,0 +1,145 @@
+================================================================================
+0. CẤU HÌNH, CHỐNG RÒ RỈ & RỜI RẠC HÓA BIẾN (BƯỚC 1)
+================================================================================
+- Tập TRAIN: n=3096, Dropout=995 (32.14%)
+- Tập VAL  : n=664, Dropout=213 (32.08%) | Tập TEST được giữ kín.
+- Join 1-1 với student_clusters.csv theo student_id (4424 SV, 0 NaN).
+- Ngưỡng phân vị 33%/67% fit CHỈ trên TRAIN: {'admission_grade': [120.0, 131.3], 'previous_qualification_grade': [128.0, 137.0], 'cu1_grade_pos': [12.0, 13.29], 'cu2_grade_pos': [12.0, 13.29]}
+- Loại bỏ: vĩ mô ['unemployment_rate', 'inflation_rate', 'gdp'], gần hằng số ['nationality', 'special_needs', 'international'], danh mục chưa gán nhãn & cột đếm cộng tuyến cu*_approved/enrolled.
+- Cờ dương tính (chỉ phát sinh item khi có rủi ro, tránh luật nghịch lý như debtor=No): ['debtor', 'no_cu_record', 'sem1_without_eval', 'sem2_without_eval', 'sem1_credited']
+- Số item nhị phân: FULL=67 items | EARLY=59 items (0 cột sem2_*).
+
+================================================================================
+1. ĐỐI CHỨNG FP-GROWTH VS APRIORI (TRÊN GLOBAL EARLY, min_support=0.05)
+================================================================================
+algorithm  min_support  min_confidence  min_lift  n_rules  runtime_sec  exact_rule_set_match  max_abs_diff_conf  max_abs_diff_lift
+FP-Growth         0.05             0.5       1.2      146       0.3127                  True                0.0                0.0
+  Apriori         0.05             0.5       1.2      146       0.1009                  True                0.0                0.0
+
+================================================================================
+2. LUẬT KẾT HỢP TOÀN CỤC - GLOBAL FULL & GLOBAL EARLY (BƯỚC 2)
+================================================================================
+
+[Global Full - đến kỳ 2] 92 luật sau lọc thừa | 92/92 (100.0%) Robust trên VAL. Top 10:
+                                   antecedents_str  count_train  support  confidence   lift  ant_count_val  confidence_val  lift_val val_status
+admission_grade=Low & age=>23 & sem1_approval=0pct          105   0.0339      1.0000 3.1116             26          1.0000    3.1174     Robust
+admission_grade=Low & age=>23 & sem2_approval=0pct          132   0.0420      0.9848 3.0644             34          1.0000    3.1174     Robust
+                 sem2_approval=0pct & tuition=Late          167   0.0530      0.9820 3.0557             28          0.9643    3.0060     Robust
+                 sem1_approval=0pct & tuition=Late          131   0.0413      0.9771 3.0403             21          0.9524    2.9689     Robust
+              age=>23 & gender=male & tuition=Late          111   0.0349      0.9730 3.0275             23          0.9565    2.9818     Robust
+          admission_grade=Low & sem2_approval=0pct          226   0.0704      0.9646 3.0014             46          0.9565    2.9818     Robust
+                      age=>23 & sem1_approval=0pct          223   0.0685      0.9507 2.9581             48          0.9792    3.0524     Robust
+   app_mode=Over 23 years old & sem1_approval=0pct          162   0.0497      0.9506 2.9579             29          0.9655    3.0099     Robust
+          admission_grade=Low & sem1_approval=0pct          178   0.0546      0.9494 2.9542             34          0.9706    3.0257     Robust
+         app_mode=Over 23 years old & tuition=Late          131   0.0401      0.9466 2.9453             24          1.0000    3.1174     Robust
+
+[Global Early - nhập học + kỳ 1] 103 luật sau lọc thừa | 103/103 (100.0%) Robust trên VAL. Top 10:
+                                   antecedents_str  count_train  support  confidence   lift  ant_count_val  confidence_val  lift_val val_status
+admission_grade=Low & age=>23 & sem1_approval=0pct          105   0.0339      1.0000 3.1116             26          1.0000    3.1174     Robust
+                 sem1_approval=0pct & tuition=Late          131   0.0413      0.9771 3.0403             21          0.9524    2.9689     Robust
+              age=>23 & gender=male & tuition=Late          111   0.0349      0.9730 3.0275             23          0.9565    2.9818     Robust
+                      age=>23 & sem1_approval=0pct          223   0.0685      0.9507 2.9581             48          0.9792    3.0524     Robust
+   app_mode=Over 23 years old & sem1_approval=0pct          162   0.0497      0.9506 2.9579             29          0.9655    3.0099     Robust
+          admission_grade=Low & sem1_approval=0pct          178   0.0546      0.9494 2.9542             34          0.9706    3.0257     Robust
+         app_mode=Over 23 years old & tuition=Late          131   0.0401      0.9466 2.9453             24          1.0000    3.1174     Robust
+                            age=>23 & tuition=Late          202   0.0614      0.9406 2.9267             39          0.9744    3.0374     Robust
+      displaced=No & scholarship=No & tuition=Late          213   0.0640      0.9296 2.8924             31          0.9032    2.8157     Robust
+                prev_qual_grade=Low & tuition=Late          130   0.0388      0.9231 2.8722             29          0.8621    2.6874     Robust
+
+-> Diễn giải toàn cục:
+   * Ngay từ sau kỳ 1 (Global Early), tổ hợp [admission_grade=Low & age=>23 & sem1_approval=0pct] dẫn đầu với Confidence 100.0% (105/105 SV train, 26/26 SV val, Lift=3.11).
+   * Nhóm yếu tố tài chính + học vụ kỳ 1 như [sem1_approval=0pct & tuition=Late] (97.7% train, 95.2% val) và [age=>23 & gender=male & tuition=Late] (97.3% train, 95.7% val) cho thấy cảnh báo sớm khả thi ngay sau kỳ 1.
+   * Ở cuối kỳ 2 (Global Full), chỉ riêng [sem2_approval=0pct] đã bao phủ 482 SV train với Confidence 94.2% (val 93.3%).
+
+================================================================================
+3. LUẬT ĐẶC THÙ CHO 3 CỤM RỦI RO CAO (BƯỚC 3)
+================================================================================
+
+--- Cụm 0: Khủng hoảng học lực & tài chính sớm (Dropout train=93.3%, val=92.6%, 51 luật) ---
+                                                      antecedents_str  count_train  confidence  lift_in_cluster_train  lift_vs_global_train  ant_count_val  confidence_val  lift_in_cluster_val val_status
+                   admission_grade=Low & age=>23 & sem1_approval=0pct           99      1.0000                 1.0718                3.1116             25          1.0000               1.0795     Robust
+admission_grade=Low & app_mode=Over 23 years old & sem1_approval=0pct           80      1.0000                 1.0718                3.1116             19          1.0000               1.0795     Robust
+       admission_grade=Low & prev_qual_grade=Mid & sem1_approval=0pct           79      1.0000                 1.0718                3.1116             18          1.0000               1.0795     Robust
+               admission_grade=Low & gender=male & sem1_approval=0pct           79      0.9873                 1.0582                3.0722             23          0.9565               1.0326     Robust
+                                        age=>23 & prev_qual_grade=Low           53      0.9811                 1.0516                3.0528             18          0.9444               1.0196     Robust
+                     admission_grade=Low & app_mode=Over 23 years old          100      0.9800                 1.0503                3.0493             26          1.0000               1.0795     Robust
+                                  attendance=Evening & marital=single           49      0.9796                 1.0499                3.0481             10          1.0000               1.0795     Robust
+                                                         tuition=Late          142      0.9789                 1.0491                3.0458             26          0.9615               1.0380     Robust
+
+--- Cụm 1: Bỏ thi / vắng đánh giá nhiều môn (Dropout train=53.8%, val=47.6%, 72 luật) ---
+                                                      antecedents_str  count_train  confidence  lift_in_cluster_train  lift_vs_global_train  ant_count_val  confidence_val  lift_in_cluster_val val_status
+             attendance=Daytime & scholarship=No & sem2_approval=0pct           28      1.0000                 1.8590                3.1116              5          0.8000                1.680     Robust
+                                         age=>23 & sem2_approval=0pct           25      1.0000                 1.8590                3.1116              3          1.0000                2.100     Robust
+          scholarship=No & sem1_without_eval=>=1 & sem2_approval=0pct           24      1.0000                 1.8590                3.1116              4          0.7500                1.575     Robust
+                                                   sem2_approval=0pct           34      0.9412                 1.7496                2.9285              6          0.8333                1.750     Robust
+admission_grade=Low & app_mode=Over 23 years old & attendance=Daytime           17      0.8824                 1.6403                2.7455              3          1.0000                2.100     Robust
+                       age=>23 & marital=single & prev_qual_grade=Mid           20      0.8500                 1.5801                2.6448              6          0.8333                1.750     Robust
+                        age=>23 & attendance=Daytime & marital=single           32      0.8438                 1.5685                2.6254              4          1.0000                2.100     Robust
+                            age=>23 & marital=single & scholarship=No           37      0.8378                 1.5575                2.6070              6          1.0000                2.100     Robust
+
+--- Cụm 2: Animation thiếu dữ liệu môn học (enrolled=0) (Dropout train=45.5%, val=31.4%, 10 luật) ---
+                     antecedents_str  count_train  confidence  lift_in_cluster_train  lift_vs_global_train  ant_count_val  confidence_val  lift_in_cluster_val val_status
+                        tuition=Late           17      0.8824                 1.9380                2.7455              6          0.6667               2.1212     Robust
+                          debtor=Yes           16      0.8125                 1.7846                2.5281              5          0.4000               1.2727     Robust
+admission_grade=Mid & scholarship=No           19      0.7368                 1.6184                2.2927              7          0.5714               1.8182     Robust
+ admission_grade=Low & app_order=1st           18      0.7222                 1.5863                2.2472              4          0.5000               1.5909     Robust
+                 admission_grade=Mid           25      0.6400                 1.4057                1.9914             11          0.5455               1.7355     Robust
+                 admission_grade=Low           24      0.6250                 1.3728                1.9447              7          0.4286               1.3636     Robust
+        app_order=1st & displaced=No           20      0.7000                 1.5375                2.1781              6          0.1667               0.5303   Unstable
+                        displaced=No           22      0.6364                 1.3977                1.9801              6          0.1667               0.5303   Unstable
+
+-> Diễn giải cơ chế riêng của từng cụm:
+   * Cụm 0 (93.3% Dropout): Đã rơi vào khủng hoảng kép học lực + tài chính rất sớm; các luật kết hợp đầu vào thấp + tuổi >23 + rớt hết kỳ 1 hoặc chậm học phí đẩy rủi ro lên 98-100% (44/51 luật Robust trên VAL).
+   * Cụm 1 (53.8% Dropout): Nhóm vắng thi/bỏ đánh giá chỉ thực sự bỏ học hẳn khi sang kỳ 2 trượt về 0 môn đậu (sem2_approval=0pct đạt 94.1% train, 83.3% val), nhất là ở SV >23 tuổi hoặc không có học bổng.
+   * Cụm 2 (45.5% Dropout - Animation thiếu dữ liệu môn học): 180 SV ngành Animation có toàn bộ 12 cột kỳ 1-2 bằng 0 trong dữ liệu gốc UCI (nhưng 75 SV vẫn Graduate -> thiếu dữ liệu ghi nhận). Khi tự động loại cột học tập hằng số, yếu tố rủi ro bền vững thực sự là chậm học phí (tuition=Late: 88.2% train, 66.7% val, Lift_c train=1.94, val=2.12), nợ (debtor=Yes) và không học bổng; ngược lại các luật không ổn định như displaced=No bị gắn nhãn Unstable trên VAL.
+
+================================================================================
+4. GIẢI MÃ NHÓM RỦI RO ẨN (23 SV AN TOÀN K-PROTOTYPES NHƯNG C0 K-MEANS)
+================================================================================
+                 metric  hidden_c0_train  safe_rest_train  hidden_c0_val  safe_rest_val
+             n_students             23.0           2372.0            2.0          511.0
+       dropout_rate_pct             91.3             18.4          100.0           20.0
+ pct_sem2_approval=0pct             95.7              0.5          100.0            1.8
+pct_sem1_approval!=0pct             95.7             99.9          100.0          100.0
+   pct_tuition=UpToDate             69.6             93.0          100.0           91.2
+       pct_tuition=Late             30.4              7.0            0.0            8.8
+     pct_scholarship=No             82.6             70.5          100.0           70.5
+           pct_age=<=19             60.9             48.7           50.0           48.7
+      pct_gender=female             69.6             69.4           50.0           74.0
+         pct_debtor=Yes             13.0              8.6            0.0           10.0
+
+-> Kết luận: 95.7% có đậu môn bình thường ở kỳ 1 và 69.6% đóng học phí đúng hạn, nhưng 95.7% bị sem2_approval=0pct (so với chỉ 0.5% ở nhóm an toàn còn lại) -> đây là nhóm 'gãy gánh đột ngột ở kỳ 2' (Dropout 91.3% train, 100.0% val).
+
+================================================================================
+5. TỔNG HỢP KIỂM CHỨNG VAL (BƯỚC 4) & PROFILE DROPOUT THEO CỤM
+================================================================================
+                                                   scope  n_train  base_dropout_train_pct  n_val  base_dropout_val_pct  n_rules_raw  n_rules_pruned  n_robust_val  n_small_consistent_val  n_unstable_val  n_nosupport_val  pct_consistent_val  mean_conf_train  mean_conf_val  mean_abs_conf_gap
+                                  Global Full (đến kỳ 2)     3096                    32.1    664                  32.1          439              92            92                       0               0                0               100.0           0.7142         0.7388             0.0555
+                          Global Early (nhập học + kỳ 1)     3096                    32.1    664                  32.1          366             103           103                       0               0                0               100.0           0.6680         0.6932             0.0515
+         Cluster 0 (Khủng hoảng học lực & tài chính sớm)      433                    93.3     95                  92.6          385              51            44                       0               7                0                86.3           0.9637         0.9603             0.0407
+            Cluster 1 (Bỏ thi / vắng đánh giá nhiều môn)      145                    53.8     21                  47.6          318              72            25                      24              17                6                68.1           0.8035         0.6939             0.2795
+Cluster 2 (Animation thiếu dữ liệu môn học (enrolled=0))      123                    45.5     35                  31.4           12              10             6                       0               4                0                60.0           0.6993         0.3668             0.3326
+
+Tỷ lệ xuất hiện (%) các yếu tố rủi ro trong nhóm Dropout theo từng phân khúc (TRAIN):
+                      Toàn trường (n=995)  Cụm 0 (Khủng hoảng) (n=404)  Cụm 1 (Bỏ thi) (n=78)  Cụm 2 (Animation 0-CU) (n=56)  Rủi ro ẩn C0 (An toàn->C0) (n=21)
+risk_indicator                                                                                                                                                 
+tuition=Late                         32.2                         34.4                   47.4                           26.8                               33.3
+debtor=Yes                           21.7                         19.6                   25.6                           23.2                               14.3
+scholarship=No                       90.4                         94.1                   96.2                           83.9                               81.0
+age=>23                              48.0                         61.4                   65.4                           14.3                                9.5
+gender=male                          48.8                         53.5                   52.6                           50.0                               33.3
+attendance=Evening                   15.8                         20.0                   14.1                            0.0                                4.8
+admission_grade=Low                  41.0                         48.5                   43.6                           26.8                               42.9
+sem1_approval=0pct                   35.1                         80.7                   28.2                            0.0                                4.8
+sem2_approval=0pct                   45.6                         96.5                   41.0                            0.0                               95.2
+sem1_without_eval>=1                  9.3                          4.5                   57.7                            0.0                                4.8
+sem2_without_eval>=1                  9.3                          1.5                   94.9                            0.0                                0.0
+no_cu_record=Yes                      5.6                          0.0                    0.0                          100.0                                0.0
+
+================================================================================
+6. BÀN GIAO CHO NGƯỜI 4 (PHÂN LỚP) & NGƯỜI 5 (XAI + BÁO CÁO)
+================================================================================
+- Bảng CSV: outputs/association_rules/tables/{binning_spec.json, global_rules_full.csv, global_rules_early.csv, apriori_vs_fpgrowth_check.csv, cluster_high_risk_rules.csv, hidden_risk_c0_profile.csv, validation_summary.csv, dropout_profile_by_cluster.csv}
+- Biểu đồ PNG: outputs/association_rules/01..04_*.png
+- Lưu ý Người 4 (Hào): KHÔNG đưa cluster_id hay các luật/bin ở trên vào feature huấn luyện mô hình phân lớp cảnh báo sớm.
+- Lưu ý Người 5 (Duy): Kết hợp bộ luật Global Early + 3 cụm rủi ro cao + nhóm gãy gánh kỳ 2 (23 SV) với biểu đồ SHAP & Error Analysis để viết khuyến nghị can thiệp theo từng giai đoạn.

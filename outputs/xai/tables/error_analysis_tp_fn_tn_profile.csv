@@ -1,0 +1,16 @@
+﻿feature,TP_sem1_yellow (n=183),FN_sem1_yellow (n=30),TN_sem1_yellow (n=345)
+p_sem1,0.828,0.205,0.145
+p_sem2,0.84,0.311,0.115
+age_at_enrollment,26.393,22.1,21.446
+admission_grade,125.271,128.897,128.682
+cu1_approved,2.011,5.067,6.362
+cu1_grade,6.825,12.465,12.841
+approval_rate_1,0.322,0.797,0.924
+cu2_approved,1.404,4.5,6.2
+cu2_grade,5.3,9.782,12.945
+approval_rate_2,0.228,0.655,0.899
+delta_approval_2_1,-0.095,-0.142,-0.026
+tuition_up_to_date,0.617,1.0,0.997
+debtor,0.279,0.0,0.067
+scholarship_holder,0.055,0.2,0.374
+no_cu_record,0.049,0.033,0.006

@@ -1,0 +1,107 @@
+{
+  "n_train": 3096,
+  "rare_min_freq": 0.03,
+  "excluded_cols": {
+    "macro": [
+      "unemployment_rate",
+      "inflation_rate",
+      "gdp"
+    ],
+    "near_constant": [
+      "nationality",
+      "special_needs",
+      "international"
+    ],
+    "unmapped_high_cardinality_nominal": [
+      "previous_qualification",
+      "mother_qualification",
+      "father_qualification",
+      "mother_occupation",
+      "father_occupation"
+    ],
+    "collinear_cu_counts": [
+      "cu1_enrolled",
+      "cu1_evaluations",
+      "cu1_approved",
+      "cu2_credited",
+      "cu2_enrolled",
+      "cu2_evaluations",
+      "cu2_approved"
+    ]
+  },
+  "domain_bins": {
+    "age_at_enrollment": {
+      "<=19": "[-inf, 19]",
+      "20_23": "(19, 23]",
+      ">23": "(23, +inf)"
+    },
+    "application_order": {
+      "1st": "<=1",
+      "2_3": "2..3",
+      "4plus": ">=4"
+    },
+    "approval_rate": {
+      "0pct": "==0",
+      "1_49pct": "(0, 0.5)",
+      "50_79pct": "[0.5, 0.8)",
+      "80_100pct": ">=0.8"
+    },
+    "grade_zero_handling": "cu*_grade==0 tách riêng (pd.NA) để tránh lặp 100% với approval=0pct/no_cu_record=Yes",
+    "positive_only_flags": [
+      "debtor",
+      "no_cu_record",
+      "sem1_without_eval",
+      "sem2_without_eval",
+      "sem1_credited"
+    ]
+  },
+  "quantile_cutoffs": {
+    "admission_grade": [
+      120.0,
+      131.3
+    ],
+    "previous_qualification_grade": [
+      128.0,
+      137.0
+    ],
+    "cu1_grade_pos": [
+      12.0,
+      13.29
+    ],
+    "cu2_grade_pos": [
+      12.0,
+      13.29
+    ]
+  },
+  "rare_category_keep": {
+    "course": [
+      "Advertising & Marketing Mgmt",
+      "Agronomy",
+      "Animation & Multimedia Design",
+      "Basic Education",
+      "Communication Design",
+      "Equinculture",
+      "Informatics Engineering",
+      "Journalism & Communication",
+      "Management",
+      "Management (evening)",
+      "Nursing",
+      "Social Service",
+      "Social Service (evening)",
+      "Tourism",
+      "Veterinary Nursing"
+    ],
+    "application_mode": [
+      "1st phase - general contingent",
+      "2nd phase - general contingent",
+      "Change of course",
+      "Holders of other higher courses",
+      "Over 23 years old",
+      "Technological specialization diploma holders"
+    ],
+    "marital_status": [
+      "married",
+      "single"
+    ]
+  }
+}

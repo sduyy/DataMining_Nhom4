@@ -1,0 +1,6 @@
+﻿analysis,total_group,n_correct_or_other,n_enrolled,n_graduate,pct_enrolled_in_errors
+multi_sem1: Dropout bị bỏ sót -> dự đoán thành gì,213,140,52,21,71.2
+multi_sem2: Dropout bị bỏ sót -> dự đoán thành gì,213,147,51,15,77.3
+binary_sem1_0.50: False Positive thực chất là lớp nào,62,0,39,23,62.9
+binary_sem1_yellow_0.36: False Positive thực chất là lớp nào,106,0,62,44,58.5
+binary_sem2_0.50: False Positive thực chất là lớp nào,47,0,37,10,78.7

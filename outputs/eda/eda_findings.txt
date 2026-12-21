@@ -1,0 +1,241 @@
+======================================================================
+A. CHẤT LƯỢNG DỮ LIỆU (toàn bộ 4424 SV)
+======================================================================
+Kích thước: 4424 dòng; 36 feature gốc + target (37 cột UCI chính thức).
+Giá trị thiếu (NaN): 0
+Dòng trùng lặp: 0
+
+Thiếu 'ẩn' (0 thay cho 'không có dữ liệu'):
+                                     van_de  so_ca ty_le                      ghi_chu
+Kỳ 1: SV không đăng ký môn nào (enrolled=0)    180  4.1%         grade=0 trong 180 ca
+            Kỳ 1: grade=0 dù có đăng ký môn    538 12.2% khả nghi: chưa thi/bị 0 điểm
+Kỳ 2: SV không đăng ký môn nào (enrolled=0)    180  4.1%         grade=0 trong 180 ca
+            Kỳ 2: grade=0 dù có đăng ký môn    690 15.6% khả nghi: chưa thi/bị 0 điểm
+-> grade=0 là 'không có điểm', KHÔNG phải điểm 0 thật. Không điền trung bình; giữ nguyên + có cột enrolled/approved để mô hình phân biệt.
+Tỷ lệ Dropout của SV không đăng ký môn (tập train): kỳ 1=45.5% (n=123), kỳ 2=45.5% (n=123) | nền train=32.1%
+
+Kiểm tra nhất quán logic:
+                    kiem_tra  so_vi_pham
+   kỳ 1: approved > enrolled           0
+kỳ 1: approved > evaluations           0
+   kỳ 1: grade ngoài [0, 20]           0
+            kỳ 1: giá trị âm           0
+   kỳ 2: approved > enrolled           0
+kỳ 2: approved > evaluations           0
+   kỳ 2: grade ngoài [0, 20]           0
+            kỳ 2: giá trị âm           0
+
+Biến danh mục (nominal): số giá trị & mức hiếm
+                        n_unique  top1_%  n_cat_<1%
+marital_status                 6    88.6          3
+application_mode              18    38.6          9
+course                        17    17.3          1
+previous_qualification        17    84.0         12
+nationality                   21    97.5         20
+mother_qualification          29    24.2         21
+father_qualification          34    27.3         27
+mother_occupation             32    35.6         22
+father_occupation             46    22.8         34
+Biến gần hằng số (>95% một giá trị): [('special_needs', '98.8%'), ('international', '97.5%'), ('nationality', '97.5%')]
+
+Ngoại lệ (IQR 1.5) & độ lệch:
+                     feature  n_IQR_outlier ty_le  skew
+previous_qualification_grade            179  4.0%  0.31
+             admission_grade             86  1.9%  0.53
+           age_at_enrollment            441 10.0%  2.05
+           unemployment_rate              0  0.0%  0.21
+              inflation_rate              0  0.0%  0.25
+                         gdp              0  0.0% -0.39
+                cu1_credited            577 13.0%  4.17
+                cu1_enrolled            424  9.6%  1.62
+             cu1_evaluations            158  3.6%  0.98
+                cu1_approved            180  4.1%  0.77
+                   cu1_grade            726 16.4% -1.57
+            cu1_without_eval            294  6.6%  8.21
+                cu2_credited            530 12.0%  4.63
+                cu2_enrolled            369  8.3%  0.79
+             cu2_evaluations            109  2.5%  0.34
+                cu2_approved             44  1.0%  0.31
+                   cu2_grade            877 19.8% -1.31
+            cu2_without_eval            282  6.4%  7.27
+
+Cặp biến số tương quan |rho| >= 0.85 (đa cộng tuyến):
+           a            b  spearman
+cu1_enrolled cu2_enrolled     0.962
+cu1_credited cu2_credited     0.914
+cu1_approved cu2_approved     0.892
+
+======================================================================
+B. TARGET & MẤT CÂN BẰNG LỚP (tập train)
+======================================================================
+             n      %
+target               
+Dropout    995  32.14
+Enrolled   556  17.96
+Graduate  1545  49.90
+Tỷ lệ lớp lớn/lớp nhỏ (3 lớp) = 2.78:1 | nhị phân Dropout vs còn lại = 2.11:1
+class_weight 3 lớp (0=Dropout, 1=Enrolled, 2=Graduate): {2: 0.668, 0: 1.037, 1: 1.856}
+Baseline Accuracy ngây thơ (luôn đoán Graduate) = 0.499
+
+======================================================================
+C. BIẾN SỐ (tập train)
+======================================================================
+                               count    mean    std    min    25%     50%     75%     max
+previous_qualification_grade  3096.0  132.81  13.35  95.00  125.0  133.10  140.00  190.00
+admission_grade               3096.0  127.00  14.75  95.00  117.6  126.00  135.00  190.00
+age_at_enrollment             3096.0   23.31   7.68  17.00   19.0   20.00   25.00   70.00
+unemployment_rate             3096.0   11.58   2.66   7.60    9.4   11.10   13.90   16.20
+inflation_rate                3096.0    1.23   1.38  -0.80    0.3    1.40    2.60    3.70
+gdp                           3096.0    0.01   2.28  -4.06   -1.7    0.32    1.79    3.51
+cu1_credited                  3096.0    0.72   2.39   0.00    0.0    0.00    0.00   19.00
+cu1_enrolled                  3096.0    6.27   2.47   0.00    5.0    6.00    7.00   23.00
+cu1_evaluations               3096.0    8.30   4.17   0.00    6.0    8.00   10.00   45.00
+cu1_approved                  3096.0    4.71   3.10   0.00    3.0    5.00    6.00   21.00
+cu1_grade                     3096.0   10.64   4.86   0.00   11.0   12.32   13.40   18.88
+cu1_without_eval              3096.0    0.14   0.68   0.00    0.0    0.00    0.00   12.00
+cu2_credited                  3096.0    0.55   1.93   0.00    0.0    0.00    0.00   18.00
+cu2_enrolled                  3096.0    6.23   2.20   0.00    5.0    6.00    7.00   23.00
+cu2_evaluations               3096.0    8.05   3.96   0.00    6.0    8.00   10.00   33.00
+cu2_approved                  3096.0    4.45   3.01   0.00    2.0    5.00    6.00   20.00
+cu2_grade                     3096.0   10.25   5.20   0.00   10.8   12.20   13.37   18.57
+cu2_without_eval              3096.0    0.15   0.75   0.00    0.0    0.00    0.00   12.00
+
+Biến số vs target (Kruskal-Wallis):
+                     feature      H             p  eps2  med_Dropout  med_Enrolled  med_Graduate
+                cu2_approved 1315.5 2.180162e-286 0.425         0.00          4.00           6.0
+                cu1_approved 1094.1 2.618813e-238 0.353         2.00          5.00           6.0
+                   cu2_grade  977.9 4.463963e-213 0.315         0.00         12.00          13.0
+                   cu1_grade  789.7 3.322586e-172 0.255        10.75         12.00          13.0
+           age_at_enrollment  269.6  2.918378e-59 0.086        23.00         20.00          19.0
+                cu2_enrolled  196.4  2.284211e-43 0.063         6.00          6.00           6.0
+                cu1_enrolled  177.2  3.251448e-39 0.057         6.00          6.00           6.0
+             cu2_evaluations  136.8  2.000976e-30 0.044         7.00          9.00           8.0
+             cu1_evaluations   99.5  2.449896e-22 0.032         8.00          9.00           8.0
+             admission_grade   51.1  8.147058e-12 0.016       123.50        124.25         127.5
+previous_qualification_grade   38.6  4.237950e-09 0.012       133.10        131.00         133.1
+            cu2_without_eval   31.3  1.561865e-07 0.009         0.00          0.00           0.0
+
+======================================================================
+D. BIẾN DANH MỤC & NHỊ PHÂN (tập train) - tỷ lệ Dropout theo nhóm
+======================================================================
+Cramer's V (biến danh mục vs target 3 lớp):
+               feature  cramers_v  p_chi2  n_levels
+    tuition_up_to_date     0.4325  0.0000         2
+    scholarship_holder     0.2977  0.0000         2
+                debtor     0.2560  0.0000         2
+                course     0.2463  0.0000        17
+      application_mode     0.2294  0.0000        18
+                gender     0.2229  0.0000         2
+     mother_occupation     0.1606  0.0000        31
+     father_occupation     0.1468  0.0000        42
+previous_qualification     0.1433  0.0000        17
+  father_qualification     0.1382  0.0000        29
+  mother_qualification     0.1345  0.0000        27
+             displaced     0.1091  0.0000         2
+     application_order     0.0962  0.0000         7
+            attendance     0.0936  0.0000         2
+        marital_status     0.0801  0.0000         6
+           nationality     0.0332  0.1948        18
+         special_needs     0.0000  0.5179         2
+         international     0.0000  0.3799         2
+
+Tỷ lệ Dropout (%) theo biến nhị phân:
+           feature  value    n  dropout_%
+        attendance      0  351       44.7
+        attendance      1 2745       30.5
+         displaced      0 1421       37.4
+         displaced      1 1675       27.7
+     special_needs      0 3059       32.1
+     special_needs      1   37       37.8
+            debtor      0 2760       28.2
+            debtor      1  336       64.3
+tuition_up_to_date      0  368       87.0
+tuition_up_to_date      1 2728       24.7
+            gender      0 1998       25.5
+            gender      1 1098       44.3
+scholarship_holder      0 2319       38.8
+scholarship_holder      1  777       12.4
+     international      0 3029       32.3
+     international      1   67       26.9
+
+Tỷ lệ Dropout theo khoa/ngành:
+                                 n  dropout_%
+course_name                                  
+Biofuel Production Tech          9       77.8
+Equinculture                    98       55.1
+Management (evening)           194       52.6
+Informatics Engineering        122       50.8
+Basic Education                135       44.4
+Agronomy                       140       40.0
+Tourism                        175       39.4
+Animation & Multimedia Design  148       39.2
+Oral Hygiene                    59       37.3
+Social Service (evening)       157       35.0
+Management                     265       34.3
+Advertising & Marketing Mgmt   192       31.8
+Journalism & Communication     236       30.5
+Veterinary Nursing             243       29.6
+Communication Design           158       24.1
+Social Service                 248       18.5
+Nursing                        517       13.5
+
+Tỷ lệ Dropout theo nhóm tuổi:
+           size  mean
+age_group            
+<=19       1377  21.0
+20-21       644  24.5
+22-24       280  39.6
+25-29       287  57.8
+30+         508  53.3
+
+Tỷ lệ Dropout theo thứ tự nguyện vọng:
+                   size  mean
+application_order            
+1                  2124  35.2
+2                   382  28.3
+3                   217  21.7
+4                   179  24.0
+5                    99  29.3
+6                    94  21.3
+9                     1   0.0
+
+======================================================================
+E. KHẢO SÁT 3 MỐC THỜI GIAN - baseline tham chiếu (val)
+======================================================================
+   moc  model  Recall_Dropout  MacroF1_binary  PR_AUC
+enroll LogReg           0.685           0.729   0.726
+enroll     RF           0.643           0.735   0.729
+  sem1 LogReg           0.822           0.833   0.852
+  sem1     RF           0.746           0.821   0.838
+  sem2 LogReg           0.836           0.847   0.883
+  sem2     RF           0.793           0.840   0.872
+
+Tỷ lệ Dropout theo số môn đậu kỳ 1:
+              size  mean
+cu1_appr_bin            
+0              506  80.0
+1-2            195  71.3
+3-4            498  43.6
+5-6           1323  13.1
+7+             574  10.6
+
+======================================================================
+F. RỦI RO RÒ RỈ THEO THỜI GIAN (tập train)
+======================================================================
+[Kỳ 2] SV Dropout có cu2_approved=0: 51.3% (Graduate: 3.2%)
+[Kỳ 2] SV Dropout có cu2_evaluations=0: 21.6%; median cu2_grade = 0.0
+
+Ảnh hưởng 2 biến tài chính ở mốc nhập học (RF, val):
+                        bo_dac_trung_nhap_hoc  n_feat  Recall_Dropout  PR_AUC
+                              enroll (đầy đủ)      24           0.643   0.729
+enroll STRICT (bỏ debtor, tuition_up_to_date)      22           0.610   0.638
+-> tuition_up_to_date=0: 87.0% Dropout (n=368 trên train).
+
+======================================================================
+G. LỚP 'ENROLLED' (đang học, kết quả chưa rõ)
+======================================================================
+          cu1_approved  cu2_approved  cu1_grade  cu2_grade  age_at_enrollment
+target                                                                       
+Dropout           2.55          1.95       7.17       5.89              26.17
+Enrolled          4.39          4.14      11.19      11.18              22.50
+Graduate          6.22          6.17      12.68      12.72              21.76
