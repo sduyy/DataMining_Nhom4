@@ -1,29 +1,29 @@
 ﻿method,K,objective_cost,silhouette_native,silhouette_gower,silhouette_euclidean,min_cluster_size,max_cluster_size,dropout_spread_pp
 K-Prototypes,2,56924.62,0.289,0.1968,0.3562,589,2507,63.0
 K-Means (numeric),2,38380.79,0.3583,0.1957,0.3583,585,2511,62.6
-Hierarchical-Gower (complete),2,,0.0996,0.0996,,1211,1885,36.2
-Hierarchical-Gower (average),2,,0.3277,0.3277,,1,3095,67.9
+Hierarchical-Gower (complete),2,,0.0996,0.0996,0.1377,1211,1885,36.2
+Hierarchical-Gower (average),2,,0.3277,0.3277,0.4392,1,3095,67.9
 K-Prototypes,3,48692.54,0.3127,0.2022,0.3881,256,2286,62.6
 K-Means (numeric),3,30375.4,0.3887,0.1995,0.3887,257,2279,62.8
-Hierarchical-Gower (complete),3,,0.1032,0.1032,,170,1715,36.5
-Hierarchical-Gower (average),3,,0.2734,0.2734,,1,3087,87.5
+Hierarchical-Gower (complete),3,,0.1032,0.1032,0.1533,170,1715,36.5
+Hierarchical-Gower (average),3,,0.2734,0.2734,0.4426,1,3087,87.5
 K-Prototypes,4,44249.34,0.2928,0.2012,0.3724,123,2201,73.3
 K-Means (numeric),4,26273.09,0.3744,0.199,0.3744,123,2207,73.7
-Hierarchical-Gower (complete),4,,0.1082,0.1082,,170,1715,42.2
-Hierarchical-Gower (average),4,,0.2093,0.2093,,1,3086,87.5
+Hierarchical-Gower (complete),4,,0.1082,0.1082,0.1228,170,1715,42.2
+Hierarchical-Gower (average),4,,0.2093,0.2093,0.3879,1,3086,87.5
 K-Prototypes,5,41578.19,0.19,0.149,0.2468,123,1642,81.6
 K-Means (numeric),5,23610.63,0.3745,0.156,0.3745,123,2099,76.1
-Hierarchical-Gower (complete),5,,0.1123,0.1123,,52,1663,43.1
-Hierarchical-Gower (average),5,,0.1696,0.1696,,1,3067,87.5
+Hierarchical-Gower (complete),5,,0.1123,0.1123,0.1238,52,1663,43.1
+Hierarchical-Gower (average),5,,0.1696,0.1696,0.3431,1,3067,87.5
 K-Prototypes,6,39173.97,0.1432,0.0879,0.1951,123,1285,76.6
 K-Means (numeric),6,21467.82,0.2243,0.043,0.2243,123,1649,78.8
-Hierarchical-Gower (complete),6,,0.1091,0.1091,,52,1663,46.4
-Hierarchical-Gower (average),6,,0.1753,0.1753,,1,2944,87.5
+Hierarchical-Gower (complete),6,,0.1091,0.1091,0.1528,52,1663,46.4
+Hierarchical-Gower (average),6,,0.1753,0.1753,0.3855,1,2944,87.5
 K-Prototypes,7,37351.93,0.1414,0.0423,0.2074,123,980,82.3
 K-Means (numeric),7,19597.94,0.2207,0.0365,0.2207,123,1004,81.6
-Hierarchical-Gower (complete),7,,0.1026,0.1026,,52,1663,54.4
-Hierarchical-Gower (average),7,,0.1689,0.1689,,1,2844,87.5
+Hierarchical-Gower (complete),7,,0.1026,0.1026,0.1262,52,1663,54.4
+Hierarchical-Gower (average),7,,0.1689,0.1689,0.3631,1,2844,87.5
 K-Prototypes,8,35780.29,0.1429,0.0491,0.2124,123,839,83.9
 K-Means (numeric),8,18528.23,0.2242,0.0429,0.2242,123,874,83.1
-Hierarchical-Gower (complete),8,,0.1134,0.1134,,52,1439,59.1
-Hierarchical-Gower (average),8,,0.1661,0.1661,,1,2844,100.0
+Hierarchical-Gower (complete),8,,0.1134,0.1134,0.1017,52,1439,59.1
+Hierarchical-Gower (average),8,,0.1661,0.1661,0.3553,1,2844,100.0
