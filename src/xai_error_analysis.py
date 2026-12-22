@@ -106,13 +106,28 @@ def feat_label(col: str) -> str:
     return FEAT_VI.get(col, col)
 
 
+def _shorten_label(text: str, max_len: int = 22) -> str:
+    """Rút gọn nhãn gọn gàng theo ranh giới từ (không cắt đứt giữa chữ)."""
+    aliases = {
+        "Advertising & Marketing Mgmt": "Advertising & Mkt",
+        "Animation & Multimedia Design": "Animation & Design",
+        "Journalism & Communication": "Journalism & Comm",
+        "Biofuel Production Tech": "Biofuel Tech",
+        "Informatics Engineering": "Informatics Eng",
+        "Không rõ (Unknown)": "Không rõ",
+        "Đang đi học (Student)": "Đang đi học",
+        "Để trống (Blank)": "Để trống",
+    }
+    text = aliases.get(text, text)
+    if len(text) <= max_len:
+        return text
+    cut = text[: max_len - 1].rsplit(" ", 1)[0].rstrip(" ,-/&(")
+    return (cut if cut else text[: max_len - 1]) + "…"
+
+
 def format_onehot_label(col_out: str) -> str:
-    """Chuyển tên cột one-hot (vd: course_12, application_mode_39) sang nhãn dễ đọc."""
-    for nom, lmap in (
-        ("course", P.COURSE_LABELS),
-        ("application_mode", P.APPLICATION_MODE_LABELS),
-        ("marital_status", P.MARITAL_LABELS),
-    ):
+    """Chuyển tên cột one-hot (vd: course_12, mother_qualification_34) sang nhãn dễ đọc."""
+    for nom, lmap in P.NOMINAL_LABEL_MAPS.items():
         prefix = f"{nom}_"
         if col_out.startswith(prefix):
             raw_val = col_out[len(prefix):]
@@ -120,7 +135,7 @@ def format_onehot_label(col_out: str) -> str:
                 return f"{feat_label(nom)}: Nhóm hiếm (<1%)"
             try:
                 v_int = int(float(raw_val))
-                lbl = lmap.get(v_int, raw_val)
+                lbl = lmap.get(v_int, f"mã {raw_val}")
                 return f"{feat_label(nom)}: {lbl}"
             except ValueError:
                 return f"{feat_label(nom)}: {raw_val}"
@@ -784,10 +799,8 @@ def plot_04_local_shap_cases(
         for j in order:
             fname = res["feat_in"][j]
             raw_v = X_row[fname]
-            if fname == "course":
-                v_str = P.COURSE_LABELS.get(int(raw_v), str(int(raw_v)))[:18]
-            elif fname == "application_mode":
-                v_str = P.APPLICATION_MODE_LABELS.get(int(raw_v), str(int(raw_v)))[:16]
+            if fname in P.NOMINAL_LABEL_MAPS:
+                v_str = _shorten_label(P.NOMINAL_LABEL_MAPS[fname].get(int(raw_v), f"mã {int(raw_v)}"), max_len=20)
             elif isinstance(raw_v, (float, np.floating)) and not float(raw_v).is_integer():
                 v_str = f"{raw_v:.2f}"
             else:
