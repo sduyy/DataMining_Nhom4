@@ -22,7 +22,6 @@ CLASS_ORDER = ["Dropout", "Enrolled", "Graduate"]
 CLASS_TO_INT = {c: i for i, c in enumerate(CLASS_ORDER)}
 ID_COL = "student_id"
 
-# Đổi tên theo vị trí để tránh lỗi chính tả ('Nacionality') hoặc tab thừa trong header gốc UCI.
 CLEAN_NAMES = [
     "marital_status", "application_mode", "application_order", "course", "attendance",
     "previous_qualification", "previous_qualification_grade", "nationality",
@@ -57,7 +56,6 @@ SEM1_FEATURES = ENROLL_FEATURES + NUMERIC_SEM1
 SEM2_FEATURES = SEM1_FEATURES + NUMERIC_SEM2
 STAGE_FEATURES = {"enroll": ENROLL_FEATURES, "sem1": SEM1_FEATURES, "sem2": SEM2_FEATURES}
 
-# Hai biến tài chính thay đổi theo thời gian -> cung cấp thêm phiên bản 'strict' để đối chứng ở mốc nhập học.
 AMBIGUOUS_AT_ENROLL = ["debtor", "tuition_up_to_date"]
 STAGE_FEATURES_STRICT = {
     stage: [c for c in feats if c not in AMBIGUOUS_AT_ENROLL]
@@ -218,7 +216,6 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     df[TARGET_COL] = df[TARGET_COL].astype(str).str.strip()
     assert set(df[TARGET_COL]) == set(CLASS_ORDER), "Nhãn target lạ."
 
-    # Thống nhất mã ngành gốc UCI (33..9991) về 1..17.
     if set(df["course"].unique()) <= set(COURSE_ORIGINAL_CODE):
         df["course"] = df["course"].map({c: i + 1 for i, c in enumerate(COURSE_ORIGINAL_CODE)})
 

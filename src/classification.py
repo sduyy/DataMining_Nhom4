@@ -475,7 +475,6 @@ def tune_models_for_stage(
     cols = list(X_tr.columns)
     folds = list(cv.split(X_tr, y_tr))
 
-    # Tiền xử lý sẵn từng fold và toàn train 1 lần cho mỗi kiểu encoding (fit riêng hoàn toàn trên phần train)
     prepared: dict[str, dict] = {}
     for enc in ("onehot", "tree"):
         fold_data = []
@@ -525,7 +524,6 @@ def tune_models_for_stage(
                 best_params = params
                 best_fold_df = fold_df
 
-        # Fit lại cấu hình tốt nhất trên toàn TRAIN -> chấm 1 lần trên VAL
         clf_best, uses_sw = make_tuned_estimator(model_name, best_params, target)
         if uses_sw:
             clf_best.fit(X_tr_t, y_full_tr, sample_weight=sw_full)
@@ -654,7 +652,6 @@ def calibrate_thresholds_and_tiers(
             "n_alert_val": int(r["n_alert"]),
         })
 
-    # Hiệu chỉnh ngưỡng 3 mức Đỏ / Vàng / Xanh
     t_yellow = float(row_r85["threshold"])
     red_cands = sw_df[(sw_df["threshold"] > t_yellow + 0.05) & (sw_df["precision"] >= 0.80) & (sw_df["alert_rate"] >= 0.05)]
     if red_cands.empty:
@@ -800,7 +797,6 @@ def run_step2_ablation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.D
     cv = P.get_cv(5)
     t_start = time.perf_counter()
 
-    # --- Thí nghiệm 2A: none vs class_weight vs smote_onehot ---
     stages_2a = [s for s in STAGE_CONFIGS if s[0] != "enroll_strict"]
     rows_2a = []
     for target in TARGETS:
@@ -842,7 +838,6 @@ def run_step2_ablation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.D
     )
     sum_2a.to_csv(TAB_DIR / "step2a_imbalance_summary.csv", index=False, encoding="utf-8-sig")
 
-    # --- Thí nghiệm 2B: raw vs engineered (cố định class_weight) ---
     rows_2b = []
     for target in TARGETS:
         models_bal = build_ablation_models(target, balanced=True)
@@ -1106,7 +1101,6 @@ def run_step4_final_test() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd
             row["gap_val_minus_test_pr_auc"] = round(val_m["pr_auc_dropout"] - test_m["pr_auc_dropout"], 4)
             final_rows.append(row)
 
-            # Ma trận nhầm lẫn trên TEST
             if target == "binary":
                 cm = confusion_matrix(y_te, pred_te, labels=[0, 1])
                 cm_rows.append({
@@ -1233,7 +1227,6 @@ def save_handoff_models() -> dict:
             out_path = MODEL_DIR / fname
             joblib.dump(bundle, out_path, compress=3)
 
-            # Kiểm tra nạp lại khớp xác suất với step4_predictions_test.csv trên 20 SV đầu
             reloaded = joblib.load(out_path)
             r_pipe = reloaded["pipeline"]
             r_clf = r_pipe.named_steps["clf"]
@@ -1311,7 +1304,6 @@ def plot_all_classification(
     stage_x = np.arange(len(stage_order))
     x_labels = [STAGE_LABELS_VI[s] for s in stage_order]
 
-    # 1. 01_stage_progression_val_vs_test.png
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.6), sharey=True)
     for ax, tgt, title in (
         (axes[0], "binary", "Bài toán 2 lớp (Bỏ học vs Không bỏ học)"),
@@ -1350,7 +1342,6 @@ def plot_all_classification(
     plt.close(fig)
     saved_paths.append(p1)
 
-    # 2. 02_pr_curves_by_stage_test.png
     fig, ax = plt.subplots(figsize=(9.2, 6.0))
     sub_bin_pred = pred_test_df[pred_test_df["target"] == "binary"]
     sub_bin_res = final_df[final_df["target"] == "binary"].set_index("stage_key")
@@ -1391,7 +1382,6 @@ def plot_all_classification(
     plt.close(fig)
     saved_paths.append(p2)
 
-    # 3. 03_ablation_imbalance_and_fe.png
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.4))
     s2a_bin = sum_2a[sum_2a["target"] == "binary"].set_index("imbalance_strategy").reindex(["none", "class_weight", "smote_onehot"])
     strat_labels = ["Không xử lý", "Trọng số lớp\n(Class Weight)", "SMOTE\n(One-Hot)"]
@@ -1440,7 +1430,6 @@ def plot_all_classification(
     plt.close(fig)
     saved_paths.append(p3)
 
-    # 4. 04_confusion_matrices_sem1_sem2_test.png
     fig, axes = plt.subplots(2, 2, figsize=(12.2, 9.4))
     p_bin_s1 = pred_test_df[(pred_test_df["target"] == "binary") & (pred_test_df["stage_key"] == "sem1")]
     p_bin_s2 = pred_test_df[(pred_test_df["target"] == "binary") & (pred_test_df["stage_key"] == "sem2")]
@@ -1469,7 +1458,6 @@ def plot_all_classification(
     plt.close(fig)
     saved_paths.append(p4)
 
-    # 5. 05_risk_tiers_test.png
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.6))
     tier_order = ["Đỏ (Nguy cơ rất cao)", "Vàng (Cần theo dõi)", "Xanh (An toàn)"]
     tier_colors = {"Đỏ (Nguy cơ rất cao)": "#d1495b", "Vàng (Cần theo dõi)": "#edae49", "Xanh (An toàn)": "#2a9d8f"}

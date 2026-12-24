@@ -45,9 +45,9 @@ STAGE_TITLES = {
     "sem2": "Sau kỳ 2 (48 cột eng., XGBoost)",
 }
 
-COLOR_POS = "#d1495b"   # Tăng nguy cơ Dropout
-COLOR_NEG = "#00798c"   # Giảm nguy cơ Dropout
-COLOR_NOM = "#6c757d"   # Biến danh mục đa nhãn (không có 1 chiều đơn điệu)
+COLOR_POS = "#d1495b"
+COLOR_NEG = "#00798c"
+COLOR_NOM = "#6c757d"
 COLOR_WARN = "#edae49"
 
 FEAT_VI = {
@@ -230,7 +230,6 @@ def compute_shap_for_binary_stage(data: dict) -> dict:
         raw_sv = np.asarray(explainer.shap_values(X_te_enc), dtype=np.float64)
         raw_ev = np.asarray(explainer.expected_value, dtype=np.float64).reshape(-1)
         if raw_sv.ndim == 3:
-            # RandomForestClassifier trả về (n, p, 2) theo thang xác suất của từng lớp
             cls_idx = list(clf.classes_).index(1)
             sv_out = raw_sv[:, :, cls_idx]
             base_val = float(raw_ev[cls_idx])
@@ -239,7 +238,6 @@ def compute_shap_for_binary_stage(data: dict) -> dict:
         else:
             sv_out = raw_sv
             base_val = float(raw_ev[0])
-            # XGBoost TreeExplainer trả về log-odds; kiểm tra đối chiếu với logit(p)
             p1 = np.clip(clf.predict_proba(X_te_enc)[:, 1], 1e-7, 1 - 1e-7)
             model_margin = np.log(p1 / (1.0 - p1))
             scale_unit = "log-odds"
@@ -247,7 +245,6 @@ def compute_shap_for_binary_stage(data: dict) -> dict:
     additivity_err = float(np.max(np.abs(base_val + sv_out.sum(axis=1) - model_margin)))
     assert additivity_err < 1e-3, f"Sai lệch tính cộng SHAP quá lớn ở {b['stage_key']}: {additivity_err}"
 
-    # Gom SHAP one-hot về cột gốc (tính cộng chính xác của SHAP)
     groups = _map_onehot_to_raw(feat_out, feat_in)
     sv_raw = np.zeros((len(X_te_enc), len(feat_in)), dtype=np.float64)
     for j, col in enumerate(feat_in):
@@ -297,7 +294,6 @@ def compute_shap_for_binary_stage(data: dict) -> dict:
             s_col = sv_out[:, j]
             vals = X_te_enc[col_out].to_numpy(dtype=np.float64)
             rho = float(spearmanr(vals, s_col).statistic) if (np.std(vals) > 0 and np.std(s_col) > 0) else np.nan
-            # Với biến nhị phân/dummy 0-1: tác động trung bình khi giá trị = 1
             pos_mask = vals > 0.5
             effect_when_1 = float(s_col[pos_mask].mean()) if pos_mask.any() else np.nan
             d_rows.append({
@@ -393,7 +389,6 @@ def run_error_and_enrolled_analysis(
     te["pred_multi_s2"] = p_m_s2["y_pred_default"]
     te = te.reset_index()
 
-    # --- A. Hiệu năng & FN theo từng cụm chân dung (C0..C5) ---
     cl_rows = []
     for cid, grp in te.groupby("cluster_id"):
         pname = str(grp["persona_name"].iloc[0])
@@ -422,7 +417,6 @@ def run_error_and_enrolled_analysis(
             })
     fn_by_cluster_df = pd.DataFrame(cl_rows)
 
-    # --- B. Phân loại cơ chế gây False Negative tại mốc tối ưu sem1 (ngưỡng Vàng 0.36) ---
     fn_mask = (te[P.TARGET_BIN] == 1) & (te["pred_sem1_r85"] == 0)
     tp_mask = (te[P.TARGET_BIN] == 1) & (te["pred_sem1_r85"] == 1)
     tn_mask = (te[P.TARGET_BIN] == 0) & (te["pred_sem1_r85"] == 0)
@@ -460,7 +454,6 @@ def run_error_and_enrolled_analysis(
     for c in ("mean_cu1_approved", "mean_cu2_approved", "pct_tuition_ok"):
         mech_df[c] = mech_df[c].round(1)
 
-    # So sánh hồ sơ FN vs TP vs TN ở sem1 (ngưỡng Vàng 0.36)
     prof_cols = [
         "p_sem1", "p_sem2", "age_at_enrollment", "admission_grade",
         "cu1_approved", "cu1_grade", "approval_rate_1",
@@ -474,9 +467,7 @@ def run_error_and_enrolled_analysis(
     }).round(3)
     grp_comp.index.name = "feature"
 
-    # --- C. Phân tích nhiễu lớp Enrolled ---
     enrolled_rows = []
-    # 1) 3-class Dropout FN breakdown
     for sk, col in (("multi_sem1", "pred_multi_s1"), ("multi_sem2", "pred_multi_s2")):
         dr = te[te[P.TARGET_COL] == "Dropout"]
         n_dr = len(dr)
@@ -492,7 +483,6 @@ def run_error_and_enrolled_analysis(
             "n_graduate": n_to_grad,
             "pct_enrolled_in_errors": round(n_to_enr / n_err * 100.0, 1) if n_err else 0.0,
         })
-    # 2) Binary False Positive breakdown (Enrolled vs Graduate)
     for sk, col in (("binary_sem1_0.50", "pred_sem1_050"), ("binary_sem1_yellow_0.36", "pred_sem1_r85"), ("binary_sem2_0.50", "pred_sem2_050")):
         fp = te[(te[P.TARGET_BIN] == 0) & (te[col] == 1)]
         n_fp = len(fp)
@@ -514,7 +504,6 @@ def run_error_and_enrolled_analysis(
         .loc[P.CLASS_ORDER]
     )
 
-    # Xuất chi tiết các ca FN
     fn_export_cols = [
         P.ID_COL, "cluster_id", "persona_name", "fn_mechanism", "p_sem1", "p_sem2", "caught_at_sem2",
         "age_at_enrollment", "admission_grade", "course", "tuition_up_to_date", "debtor", "scholarship_holder",
@@ -538,7 +527,6 @@ def select_local_cases(te: pd.DataFrame) -> list[dict]:
     """Chọn 4 ca cá nhân tiêu biểu trên TEST để giải thích SHAP cục bộ."""
     cases = []
 
-    # 1. TP Đỏ điển hình (C0, xác suất rất cao ở sem1)
     c1 = te[(te[P.TARGET_BIN] == 1) & (te["cluster_id"] == 0) & (te["tuition_up_to_date"] == 0) & (te["cu1_approved"] == 0)]
     r1 = c1.sort_values("p_sem1", ascending=False).iloc[0]
     cases.append({
@@ -548,7 +536,6 @@ def select_local_cases(te: pd.DataFrame) -> list[dict]:
         "stage_focus": "sem1",
     })
 
-    # 2. TP Vàng (bị bỏ sót ở 0.50 nhưng bắt được nhờ ngưỡng Vàng 0.36)
     c2 = te[(te[P.TARGET_BIN] == 1) & (te["pred_sem1_050"] == 0) & (te["pred_sem1_r85"] == 1)]
     r2 = c2.sort_values("p_sem1", ascending=False).iloc[len(c2) // 2]
     cases.append({
@@ -558,7 +545,6 @@ def select_local_cases(te: pd.DataFrame) -> list[dict]:
         "stage_focus": "sem1",
     })
 
-    # 3. FN Bỏ sót ở Sem 1 do 'Gãy gánh kỳ 2' nhưng bắt được ở Sem 2
     c3 = te[
         (te[P.TARGET_BIN] == 1) & (te["pred_sem1_r85"] == 0) & (te["pred_sem2_050"] == 1)
         & (te["cu1_approved"] >= 4) & (te["cu2_approved"] == 0)
@@ -573,7 +559,6 @@ def select_local_cases(te: pd.DataFrame) -> list[dict]:
         "stage_focus": "both",
     })
 
-    # 4. FP thực tế là lớp Enrolled (minh họa ranh giới mờ của Enrolled)
     c4 = te[(te[P.TARGET_COL] == "Enrolled") & (te["pred_sem1_050"] == 1)]
     r4 = c4.sort_values("p_sem1", ascending=False).iloc[len(c4) // 4]
     cases.append({
@@ -697,7 +682,6 @@ def plot_02_shap_beeswarm_sem1_sem2(shap_results: dict[str, dict], stage_data: d
     ):
         res = shap_results[sk]
         X_te = stage_data[sk]["X_te"]
-        # Lọc biến số & nhị phân để tô màu Thấp->Cao đúng nghĩa (không tô màu mã nominal tùy ý)
         sub_df = res["summary_df"][res["summary_df"]["feature_type"] != "nominal"].head(12).iloc[::-1].reset_index(drop=True)
         feat_to_idx = {f: i for i, f in enumerate(res["feat_in"])}
 
@@ -770,7 +754,6 @@ def plot_04_local_shap_cases(
     stage_data: dict[str, dict],
 ) -> tuple[Path, pd.DataFrame]:
     """Vẽ 4 ca cá nhân tiêu biểu (riêng Case 3 vẽ so sánh Sem 1 vs Sem 2 ngay cạnh nhau -> 2x2 hoặc 2x3)."""
-    # Tạo lưới 2x3 để hiển thị Case 1, Case 2, Case 4 (Sem 1) và Case 3 (Sem 1 vs Sem 2) cực kỳ trực quan!
     fig, axes = plt.subplots(2, 3, figsize=(17.2, 9.6))
     te_idx = te.set_index(P.ID_COL)
     id_pos_s1 = {int(sid): i for i, sid in enumerate(stage_data["sem1"]["id_te"])}
@@ -850,7 +833,6 @@ def plot_04_local_shap_cases(
             "top3_protective_drivers": "; ".join(f"{k}({v:+.2f})" for k, v in top_neg),
         })
 
-    # Panel [1, 2]: hộp tóm tắt diễn giải 4 ca
     ax_txt = axes[1, 2]
     ax_txt.axis("off")
     notes = (
@@ -886,7 +868,6 @@ def plot_04_local_shap_cases(
 def plot_05_error_analysis_fn(fn_by_cluster_df: pd.DataFrame, mech_df: pd.DataFrame) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(15.5, 5.8))
 
-    # Left: Recall theo 6 cụm (sem1 0.50 vs sem1 Vàng 0.36 vs sem2 0.50)
     piv = fn_by_cluster_df.pivot(index="cluster_id", columns="setting", values="recall_dropout_pct").sort_index()
     cnt = fn_by_cluster_df[fn_by_cluster_df["setting"] == "sem1_yellow_0.36"].set_index("cluster_id")
     x = np.arange(len(piv))
@@ -911,7 +892,6 @@ def plot_05_error_analysis_fn(fn_by_cluster_df: pd.DataFrame, mech_df: pd.DataFr
     axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, fontsize=8.2, frameon=True)
     axes[0].grid(axis="y", linestyle=":", alpha=0.6)
 
-    # Right: Phân loại cơ chế của 30 ca FN ở sem1 (ngưỡng Vàng 0.36)
     m_plot = mech_df.iloc[::-1].reset_index(drop=True)
     ym = np.arange(len(m_plot))
     axes[1].barh(ym, m_plot["n_fn"], color=COLOR_POS, alpha=0.82, height=0.58, label="Tổng ca FN ở Kỳ 1 (Vàng 0.36)")
@@ -943,7 +923,6 @@ def plot_05_error_analysis_fn(fn_by_cluster_df: pd.DataFrame, mech_df: pd.DataFr
 def plot_06_enrolled_noise(te: pd.DataFrame, enrolled_df: pd.DataFrame, frozen_sem1_th: dict) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(15.2, 5.6))
 
-    # Left: Phân bố xác suất Dropout (sem1 binary) theo 3 lớp thực tế
     pal = {"Dropout": COLOR_POS, "Enrolled": COLOR_WARN, "Graduate": COLOR_NEG}
     for cls in P.CLASS_ORDER:
         sub = te.loc[te[P.TARGET_COL] == cls, "p_sem1"]
@@ -957,7 +936,6 @@ def plot_06_enrolled_noise(te: pd.DataFrame, enrolled_df: pd.DataFrame, frozen_s
     axes[0].legend(fontsize=8.2, loc="upper center")
     axes[0].grid(True, linestyle=":", alpha=0.6)
 
-    # Right: Tỷ trọng Enrolled trong các ca lỗi (3-class FN & Binary FP)
     labels = [
         "3 lớp - Kỳ 1\n(Dropout bị sót)",
         "3 lớp - Kỳ 2\n(Dropout bị sót)",

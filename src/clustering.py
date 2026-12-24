@@ -42,7 +42,6 @@ CAT_COLS = NOM_COLS + BIN_COLS
 K_RANGE, BEST_K = range(2, 9), 6
 KP_GAMMA, KP_INIT, KP_N_INIT, SKEW_THRES = 1.0, "Huang", 10, 1.5
 
-# Từ điển nhãn UCI #697 cục bộ cho 5 biến học vấn/nghề nghiệp (chỉ phục vụ thống kê chân dung ở Phần 2)
 QUALIFICATION_LABELS = {
     1: "Secondary education (12th yr)",
     2: "Higher ed - bachelor's degree",
@@ -401,7 +400,6 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
              pca_var: np.ndarray, dw: dict[str, float]) -> None:
     cids = sorted(meta)
 
-    # 01. Elbow (% Cost còn lại so với K=2), Silhouette không gian gốc & Silhouette Gower
     fig, ax = plt.subplots(1, 3, figsize=(17.0, 4.6))
     kp, km = k_df[k_df["method"] == "K-Prototypes"], k_df[k_df["method"] == "K-Means (numeric)"]
     ax[0].plot(kp["K"], kp["objective_cost"] / kp["objective_cost"].iloc[0] * 100, "o-", color="#d1495b", label="K-Prototypes Cost (% so với K=2)")
@@ -429,14 +427,12 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
     ax[2].legend(fontsize=7.4, loc="upper right")
     save_fig("01_k_selection_elbow_silhouette.png")
 
-    # 02. Dendrogram Gower
     plt.figure(figsize=(10.5, 4.3))
     dendrogram(Z_comp, truncate_mode="lastp", p=25, leaf_rotation=45, leaf_font_size=8, show_contracted=True)
     plt.title("Dendrogram Hierarchical Clustering (Gower Distance, Complete Linkage - 25 nhánh cuối)")
     plt.xlabel("Nhánh cụm (số mẫu trong ngoặc)"); plt.ylabel("Khoảng cách Gower")
     save_fig("02_gower_dendrogram.png")
 
-    # 03. Heatmap tương đồng giữa 3 phương pháp
     fig, ax = plt.subplots(1, 2, figsize=(12.2, 4.5))
     for i, (key, title, xlab, cmap) in enumerate([
         ("kp_vs_km", f"Đối chiếu K-Prototypes vs K-Means (train, K={BEST_K})", "K-Means cluster (giảm dần Dropout)", "YlGnBu"),
@@ -446,7 +442,6 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
         ax[i].set(title=title, xlabel=xlab, ylabel="K-Prototypes cluster_id (giảm dần Dropout)")
     save_fig("03_method_agreement_heatmap.png")
 
-    # 04. Cơ cấu Target & độ ổn định Train/Val/Test
     tr = df[df["split"] == "train"]
     base = float(tr[P.TARGET_BIN].mean() * 100)
     fig, ax = plt.subplots(1, 2, figsize=(13.8, 5.2))
@@ -471,7 +466,6 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
     ax[1].legend(fontsize=8, loc="upper right")
     save_fig("04_persona_risk_and_stability.png")
 
-    # 05. Heatmap Z-score đặc trưng chân dung
     hcols = ["age_at_enrollment", "admission_grade", "cu1_credited", "cu1_enrolled", "cu1_approved", "cu1_grade",
              "cu1_without_eval", "cu2_approved", "cu2_grade", "cu2_without_eval", "no_cu_record",
              "tuition_up_to_date", "debtor", "scholarship_holder", "attendance", "gender", "displaced"]
@@ -500,7 +494,6 @@ def plot_all(k_df: pd.DataFrame, Z_comp: np.ndarray, agree: dict[str, pd.DataFra
     plt.savefig(OUT_DIR / "05_persona_feature_heatmap.png", dpi=140)
     plt.close()
 
-    # 06. Chiếu PCA (PC1-PC2, PC1-PC3 làm rõ C4 vs C5, và Target)
     tr_m = (df["split"] == "train").values
     fig, ax = plt.subplots(1, 3, figsize=(16.8, 4.8))
     pal_c = ["#d1495b", "#e76f51", "#8d5b4c", "#edae49", "#3b528b", "#2a9d8f"]
@@ -538,7 +531,6 @@ def main() -> None:
     tr_mask = (df["split"] == "train").values
     df_tr = df[tr_mask].reset_index(drop=True)
 
-    # Tiền xử lý chỉ fit trên TRAIN: log1p đối xứng -> StandardScaler
     skew_cols = select_skewed_cols(df_tr)
     df_tf = df.copy()
     for c in skew_cols:
@@ -570,7 +562,6 @@ def main() -> None:
     k_df.to_csv(TAB_DIR / "k_selection_metrics.csv", index=False, encoding="utf-8-sig")
     add(k_df.to_string(index=False))
 
-    # Giữ nguyên nhãn fit trên train, chỉ predict ngoài mẫu cho val/test.
     kp_best, kp_tr_raw = art["kp_best"], art["kp_labels"]
     kp_alt = KPrototypes(n_clusters=BEST_K, gamma=KP_GAMMA, init=KP_INIT, n_init=KP_N_INIT, random_state=99, n_jobs=-1).fit_predict(X_mix_all[tr_mask], categorical=cat_idx)
     kp_raw_all = np.empty(len(df), dtype=int)
@@ -625,7 +616,6 @@ def main() -> None:
     if blind.any():
         add(f"[Lưu ý XAI/Luật kết hợp] {int(blind.sum())} SV train thuộc cụm an toàn (K-Prototypes) nhưng rơi vào C0 (K-Means), Dropout = {df.loc[blind, P.TARGET_BIN].mean()*100:.1f}%.")
 
-    # Target chỉ xem trên train/val; test chỉ kiểm tra tỷ lệ kích thước cụm.
     stab_df = (df.groupby(["split", "cluster_id"]).size().reset_index(name="n")
                .assign(persona_name=lambda d: d["cluster_id"].map(lambda c: meta[c][0])))
     stab_df["pct_of_split"] = (stab_df["n"] / stab_df.groupby("split")["n"].transform("sum") * 100).round(1)

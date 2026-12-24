@@ -40,7 +40,6 @@ def main() -> None:
     with open(P.PROC_DIR / "feature_manifest.json", "w", encoding="utf-8") as f:
         json.dump(P.feature_manifest(), f, indent=2, ensure_ascii=False)
 
-    # 1. Kiểm tra phân bố lớp theo tập
     add("=== 1. KÍCH THƯỚC & PHÂN BỐ LỚP THEO TẬP ===")
     tab = pd.crosstab(df.split, df[P.TARGET_COL]).loc[["train", "val", "test"]]
     tab["n"] = tab.sum(axis=1)
@@ -53,7 +52,6 @@ def main() -> None:
     add(f"Lệch tối đa so với tỷ lệ toàn cục: {gap * 100:.2f} điểm % (stratified OK nếu < 0.5).")
     assert gap < 0.005
 
-    # 2. Kiểm tra rò rỉ dữ liệu & toàn vẹn
     add("\n=== 2. KIỂM TRA RÒ RỈ (DATA LEAKAGE) ===")
     ids = {s: set(df.loc[df.split == s, P.ID_COL]) for s in ("train", "val", "test")}
     assert not (ids["train"] & ids["val"]) and not (ids["train"] & ids["test"]) and not (ids["val"] & ids["test"])
@@ -79,7 +77,6 @@ def main() -> None:
     dup = int(df.drop(columns=[P.ID_COL, "split"]).duplicated().sum())
     add(f"[OK] Dòng trùng lặp hoàn toàn: {dup}.")
 
-    # Quét rò rỉ đơn biến bằng cây depth=3 trên train -> chấm PR-AUC trên val.
     tr, va = df[df.split == "train"], df[df.split == "val"]
     rows = []
     for col in P.SEM2_FEATURES:
@@ -93,7 +90,6 @@ def main() -> None:
     add(scan_df.head(8).round(3).to_string(index=False))
     add("-> Không biến nào đạt PR-AUC > 0.9:", bool(scan_df.PR_AUC_val.max() < 0.9))
 
-    # 3. Kiểm tra preprocessor fit trên train và áp lên val/test
     add("\n=== 3. KIỂM TRA PREPROCESSOR (fit trên train, áp lên val/test) ===")
     for enc in ("onehot", "tree"):
         for stage in P.STAGES:

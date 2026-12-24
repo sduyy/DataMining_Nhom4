@@ -33,7 +33,6 @@ OUT_DIR = P.ROOT / "outputs" / "association_rules"
 TAB_DIR = OUT_DIR / "tables"
 CLUSTERS_PATH = P.PROC_DIR / "student_clusters.csv"
 
-# Chỉ chọn các cột metadata từ file phân cụm để tránh trùng cột target/target_binary.
 CLUSTER_JOIN_COLS = [P.ID_COL, "split", "cluster_id", "persona_name", "kmeans_cluster_id", "no_cu_record"]
 HIGH_RISK_CLUSTERS = (0, 1, 2)
 TARGET_ITEM = "Target=Dropout"
@@ -294,7 +293,6 @@ def apply_binning(df: pd.DataFrame, spec: dict, stage: str = "full") -> pd.DataF
     idx = df.index
 
     out = pd.DataFrame(index=idx)
-    # Nhóm nhập học (dùng cho cả 'early' và 'full')
     out["tuition"] = df["tuition_up_to_date"].map({0: "Late", 1: "UpToDate"}).astype("string")
     out["debtor"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["debtor"] == 1, "Yes")
     out["scholarship"] = df["scholarship_holder"].map({1: "Yes", 0: "No"}).astype("string")
@@ -318,7 +316,6 @@ def apply_binning(df: pd.DataFrame, spec: dict, stage: str = "full") -> pd.DataF
     out["app_mode"] = _map_rare(df["application_mode"], P.APPLICATION_MODE_LABELS, keep["application_mode"])
     out["marital"] = _map_rare(df["marital_status"], P.MARITAL_LABELS, keep["marital_status"])
 
-    # Nhóm kỳ 1 (dùng cho cả 'early' và 'full'; ở 'early' chỉ dùng cu1_enrolled để không phụ thuộc kỳ 2)
     no_cu_flag = (df["cu1_enrolled"] == 0).astype(int) if stage == "early" else df["no_cu_record"]
     out["no_cu_record"] = pd.Series(pd.NA, index=idx, dtype="string").mask(no_cu_flag == 1, "Yes")
     out["sem1_approval"] = _bin_approval(df["approval_rate_1"], no_cu_flag)
@@ -326,7 +323,6 @@ def apply_binning(df: pd.DataFrame, spec: dict, stage: str = "full") -> pd.DataF
     out["sem1_without_eval"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["cu1_without_eval"] > 0, ">=1")
     out["sem1_credited"] = pd.Series(pd.NA, index=idx, dtype="string").mask(df["cu1_credited"] > 0, ">=1")
 
-    # Nhóm kỳ 2 (CHỈ thêm khi stage='full')
     if stage == "full":
         out["sem2_approval"] = _bin_approval(df["approval_rate_2"], df["no_cu_record"])
         out["sem2_grade"] = _bin_sem_grade(df["cu2_grade"], q["cu2_grade_pos"])
@@ -790,7 +786,6 @@ def plot_all(
     out_dir.mkdir(parents=True, exist_ok=True)
     tr_base_pct = float(df_train[P.TARGET_BIN].mean() * 100.0)
 
-    # 1. 01_global_rules_scatter.png
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.4), sharey=True)
     panels = [
         (axes[0], global_full_df, f"Global Full - đến kỳ 2 ({len(global_full_df)} luật)"),
@@ -808,7 +803,6 @@ def plot_all(
         sc_last = ax.scatter(x, y, c=c, s=sizes, cmap="YlOrRd", vmin=vmin, vmax=vmax, alpha=0.84, edgecolors="#333333", linewidths=0.6)
         ax.axhline(tr_base_pct, color=COLOR_BASE, linestyle="--", linewidth=1.1, label=f"Nền Dropout train ({tr_base_pct:.1f}%)")
 
-        # Chú thích 3 điểm nổi bật nhất: Lift cao nhất, Support cao nhất, và (Support * Lift) cao nhất
         pick_idx = list(dict.fromkeys([
             int(rdf["lift"].idxmax()),
             int(rdf["support"].idxmax()),
@@ -849,7 +843,6 @@ def plot_all(
     fig.savefig(out_dir / "01_global_rules_scatter.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # 2. 02_top_global_rules_train_vs_val.png
     fig, axes = plt.subplots(1, 2, figsize=(16.5, 6.4))
     _plot_paired_conf_barh(axes[0], global_full_df.head(10), "Top 10 Global Full (đến kỳ 2) - Train vs Val", tr_base_pct, "lift")
     _plot_paired_conf_barh(axes[1], global_early_df.head(10), "Top 10 Global Early (nhập học + kỳ 1) - Train vs Val", tr_base_pct, "lift")
@@ -860,7 +853,6 @@ def plot_all(
     fig.savefig(out_dir / "02_top_global_rules_train_vs_val.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # 3. 03_cluster_specific_rules.png
     fig, axes = plt.subplots(3, 1, figsize=(12.5, 12.6))
     for ax, cid in zip(axes, HIGH_RISK_CLUSTERS):
         sub_all = cluster_rules_df[cluster_rules_df["cluster_id"] == cid].copy()
@@ -882,7 +874,6 @@ def plot_all(
     fig.savefig(out_dir / "03_cluster_specific_rules.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # 4. 04_dropout_profile_by_cluster.png + lưu bảng csv nền
     is_drop = df_train[P.TARGET_BIN] == 1
     cohorts = [
         ("Toàn trường", is_drop),

@@ -57,7 +57,6 @@ def main() -> None:
     tr = full[full.split == "train"].copy()
     tr["course_name"] = tr.course.map(P.COURSE_LABELS)
 
-    # A. Chất lượng dữ liệu (toàn bộ 4424 SV)
     add("=" * 70 + "\nA. CHẤT LƯỢNG DỮ LIỆU (toàn bộ 4424 SV)\n" + "=" * 70)
     n_orig_feats = len(P.NOMINAL_COLS) + len(P.BINARY_COLS) + len(P.ORDINAL_COLS) + len(P.NUMERIC_COLS)
     add(f"Kích thước: {full.shape[0]} dòng; {n_orig_feats} feature gốc + target (37 cột UCI chính thức).")
@@ -140,7 +139,6 @@ def main() -> None:
     pairs.to_csv(TAB / "collinear_pairs.csv", index=False)
     add("\nCặp biến số tương quan |rho| >= 0.85 (đa cộng tuyến):\n" + pairs.to_string(index=False))
 
-    # B. Phân bố target & mất cân bằng lớp (train)
     add("\n" + "=" * 70 + "\nB. TARGET & MẤT CÂN BẰNG LỚP (tập train)\n" + "=" * 70)
     vc = tr[P.TARGET_COL].value_counts().reindex(P.CLASS_ORDER)
     imb = pd.DataFrame({"n": vc, "%": (vc / vc.sum() * 100).round(2)})
@@ -168,7 +166,6 @@ def main() -> None:
     plt.savefig(OUT / "01_target_distribution.png", dpi=140)
     plt.close()
 
-    # C. Biến số (train)
     add("\n" + "=" * 70 + "\nC. BIẾN SỐ (tập train)\n" + "=" * 70)
     desc = tr[P.NUMERIC_COLS].describe().T.round(2)
     desc.to_csv(TAB / "numeric_describe.csv")
@@ -226,7 +223,6 @@ def main() -> None:
     plt.savefig(OUT / "04_corr_heatmap.png", dpi=130)
     plt.close()
 
-    # D. Biến danh mục & nhị phân (train)
     add("\n" + "=" * 70 + "\nD. BIẾN DANH MỤC & NHỊ PHÂN (tập train) - tỷ lệ Dropout theo nhóm\n" + "=" * 70)
     cv = pd.DataFrame(
         [
@@ -290,7 +286,6 @@ def main() -> None:
     ao["mean"] = (ao["mean"] * 100).round(1)
     add("\nTỷ lệ Dropout theo thứ tự nguyện vọng:\n" + ao.to_string())
 
-    # E. Baseline tham chiếu theo 3 mốc thời gian (val)
     add("\n" + "=" * 70 + "\nE. KHẢO SÁT 3 MỐC THỜI GIAN - baseline tham chiếu (val)\n" + "=" * 70)
     bl_rows = []
     val_base = 0.0
@@ -328,7 +323,6 @@ def main() -> None:
     ap["mean"] = (ap["mean"] * 100).round(1)
     add("\nTỷ lệ Dropout theo số môn đậu kỳ 1:\n" + ap.to_string())
 
-    # F. Rủi ro rò rỉ theo thời gian & G. Nhiễu lớp Enrolled (train)
     add("\n" + "=" * 70 + "\nF. RỦI RO RÒ RỈ THEO THỜI GIAN (tập train)\n" + "=" * 70)
     dr, gr = tr[tr[P.TARGET_COL] == "Dropout"], tr[tr[P.TARGET_COL] == "Graduate"]
     add(f"[Kỳ 2] SV Dropout có cu2_approved=0: {(dr.cu2_approved == 0).mean() * 100:.1f}% (Graduate: {(gr.cu2_approved == 0).mean() * 100:.1f}%)")
